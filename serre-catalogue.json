@@ -1,0 +1,452 @@
+{
+  "_note": "Serre commune : lu par jardin.py (serre_serveur.py, source de vérité des coûts) et par jeu/serre.js (affichage). Gain d'une partie : 5 + 2 par vague repoussée ; victoire : +10 et +2 par cœur restant. Jardin vivant : on plante des semis (coût en graines) dans les pots ; ils poussent en temps réel selon les soins (eau, taille, nuisibles) ; une plante mûre et arrosée offre son nectar au départ de chaque partie (plafonné).",
+  "stades": [
+    {
+      "min": 0,
+      "nom": "Petite serre"
+    },
+    {
+      "min": 2,
+      "nom": "Premières pousses"
+    },
+    {
+      "min": 5,
+      "nom": "Serre lumineuse"
+    },
+    {
+      "min": 9,
+      "nom": "Serre grimpante"
+    },
+    {
+      "min": 14,
+      "nom": "Grande serre"
+    }
+  ],
+  "rayons": [
+    {
+      "id": "bonus",
+      "nom": "Bonus"
+    },
+    {
+      "id": "plantes",
+      "nom": "Plantes"
+    },
+    {
+      "id": "deco",
+      "nom": "Déco"
+    }
+  ],
+  "articles": [
+    {
+      "id": "nectar1",
+      "rayon": "bonus",
+      "nom": "Nectar +25",
+      "ico": "nectar",
+      "cout": 8,
+      "effet": {
+        "nectar": 25
+      }
+    },
+    {
+      "id": "relance",
+      "rayon": "bonus",
+      "nom": "Relance offerte",
+      "ico": "relance",
+      "cout": 14,
+      "effet": {
+        "relance": 1
+      }
+    },
+    {
+      "id": "nectar2",
+      "rayon": "bonus",
+      "nom": "Nectar +25",
+      "ico": "nectar",
+      "cout": 18,
+      "req": "nectar1",
+      "effet": {
+        "nectar": 25
+      }
+    },
+    {
+      "id": "nectar3",
+      "rayon": "bonus",
+      "nom": "Nectar +25",
+      "ico": "nectar",
+      "cout": 30,
+      "req": "nectar2",
+      "effet": {
+        "nectar": 25
+      }
+    },
+    {
+      "id": "coeur",
+      "rayon": "bonus",
+      "nom": "Un cœur de plus",
+      "ico": "coeur",
+      "cout": 32,
+      "effet": {
+        "coeurs": 1
+      }
+    },
+    {
+      "id": "g_souci",
+      "rayon": "plantes",
+      "nom": "Souci au départ",
+      "k": "souci",
+      "cout": 12,
+      "effet": {
+        "graine": "souci"
+      }
+    },
+    {
+      "id": "g_lavande",
+      "rayon": "plantes",
+      "nom": "Lavande au départ",
+      "k": "lavande",
+      "cout": 16,
+      "effet": {
+        "graine": "lavande"
+      }
+    },
+    {
+      "id": "v_tournesol",
+      "rayon": "plantes",
+      "nom": "Tournesol géant",
+      "k": "tournesol",
+      "variante": true,
+      "teinte": "hue-rotate(-14deg) saturate(1.6) brightness(1.08)",
+      "cout": 20,
+      "effet": {
+        "palier": "tournesol"
+      }
+    },
+    {
+      "id": "g_dionee",
+      "rayon": "plantes",
+      "nom": "Dionée au départ",
+      "k": "dionee",
+      "cout": 22,
+      "effet": {
+        "graine": "dionee"
+      }
+    },
+    {
+      "id": "v_sarracenie",
+      "rayon": "plantes",
+      "nom": "Sarracénie pourpre",
+      "k": "sarracenie",
+      "variante": true,
+      "teinte": "hue-rotate(255deg) saturate(1.35)",
+      "cout": 24,
+      "effet": {
+        "palier": "sarracenie"
+      }
+    },
+    {
+      "id": "g_nepenthes",
+      "rayon": "plantes",
+      "nom": "Népenthès au départ",
+      "k": "nepenthes",
+      "cout": 26,
+      "effet": {
+        "graine": "nepenthes"
+      }
+    },
+    {
+      "id": "v_rose",
+      "rayon": "plantes",
+      "nom": "Rose noire",
+      "k": "rose",
+      "variante": true,
+      "teinte": "brightness(.5) saturate(1.5) contrast(1.15)",
+      "cout": 28,
+      "effet": {
+        "palier": "rose"
+      }
+    },
+    {
+      "id": "v_dionee",
+      "rayon": "plantes",
+      "nom": "Dionée royale",
+      "k": "dionee",
+      "variante": true,
+      "teinte": "hue-rotate(-75deg) saturate(1.7) brightness(1.05)",
+      "cout": 36,
+      "effet": {
+        "palier": "dionee"
+      }
+    },
+    {
+      "id": "pot_terre",
+      "rayon": "deco",
+      "nom": "Terre cuite",
+      "ico": "pot",
+      "emplacement": "pot",
+      "couleur": "#c8693a",
+      "cout": 0
+    },
+    {
+      "id": "pot_faience",
+      "rayon": "deco",
+      "nom": "Faïence",
+      "ico": "pot",
+      "emplacement": "pot",
+      "couleur": "#3f8fd2",
+      "cout": 6
+    },
+    {
+      "id": "pot_lune",
+      "rayon": "deco",
+      "nom": "Pots lune",
+      "ico": "pot",
+      "emplacement": "pot",
+      "couleur": "#b9c4e8",
+      "cout": 12
+    },
+    {
+      "id": "pot_or",
+      "rayon": "deco",
+      "nom": "Pots dorés",
+      "ico": "pot",
+      "emplacement": "pot",
+      "couleur": "#f0b429",
+      "cout": 24
+    },
+    {
+      "id": "lum_chaude",
+      "rayon": "deco",
+      "nom": "Lumière chaude",
+      "ico": "lumiere",
+      "emplacement": "lumiere",
+      "couleur": "#ffd27a",
+      "cout": 0
+    },
+    {
+      "id": "lum_rose",
+      "rayon": "deco",
+      "nom": "Lumière rose",
+      "ico": "lumiere",
+      "emplacement": "lumiere",
+      "couleur": "#ff8fc8",
+      "cout": 10
+    },
+    {
+      "id": "lum_lagon",
+      "rayon": "deco",
+      "nom": "Lumière lagon",
+      "ico": "lumiere",
+      "emplacement": "lumiere",
+      "couleur": "#7fe6e0",
+      "cout": 15
+    },
+    {
+      "id": "etagere1",
+      "rayon": "deco",
+      "nom": "Étagère (+2 pots)",
+      "ico": "etagere",
+      "img": "serre/d-etagere.png",
+      "pots": 2,
+      "cout": 10
+    },
+    {
+      "id": "etagere2",
+      "rayon": "deco",
+      "nom": "Étagère (+2 pots)",
+      "ico": "etagere",
+      "img": "serre/d-etagere.png",
+      "pots": 2,
+      "cout": 22,
+      "req": "etagere1"
+    },
+    {
+      "id": "d_lanterne",
+      "rayon": "deco",
+      "nom": "Lanterne",
+      "img": "serre/d-lanterne.png",
+      "pose": true,
+      "x": 0.12,
+      "y": 0.62,
+      "h": 0.2,
+      "lueur": "#ffcf6a",
+      "cout": 8
+    },
+    {
+      "id": "d_bocal",
+      "rayon": "deco",
+      "nom": "Bocal à lucioles",
+      "img": "serre/d-bocal.png",
+      "pose": true,
+      "x": 0.86,
+      "y": 0.6,
+      "h": 0.16,
+      "lueur": "#d8ff7a",
+      "cout": 12
+    },
+    {
+      "id": "d_champis",
+      "rayon": "deco",
+      "nom": "Champignons lumineux",
+      "img": "serre/d-champis.png",
+      "pose": true,
+      "x": 0.3,
+      "y": 0.93,
+      "h": 0.13,
+      "lueur": "#7fe6e0",
+      "cout": 14
+    },
+    {
+      "id": "d_carillon",
+      "rayon": "deco",
+      "nom": "Carillon",
+      "img": "serre/d-carillon.png",
+      "pose": true,
+      "x": 0.7,
+      "y": 0.3,
+      "h": 0.22,
+      "suspendu": true,
+      "cout": 16
+    },
+    {
+      "id": "d_nain",
+      "rayon": "deco",
+      "nom": "Nain de jardin",
+      "img": "serre/d-nain.png",
+      "pose": true,
+      "x": 0.08,
+      "y": 0.95,
+      "h": 0.2,
+      "cout": 18
+    },
+    {
+      "id": "d_fontaine",
+      "rayon": "deco",
+      "nom": "Petite fontaine",
+      "img": "serre/d-fontaine.png",
+      "pose": true,
+      "x": 0.92,
+      "y": 0.95,
+      "h": 0.26,
+      "cout": 20
+    },
+    {
+      "id": "d_bonsai",
+      "rayon": "deco",
+      "nom": "Bonsaï",
+      "img": "serre/d-bonsai.png",
+      "pose": true,
+      "x": 0.5,
+      "y": 0.5,
+      "h": 0.18,
+      "cout": 26
+    }
+  ],
+  "jardin": {
+    "pots_base": 3,
+    "pots_par_stade": 1,
+    "eau_heures": 10,
+    "soif": 0.25,
+    "taille_heures": 2,
+    "taille_gain": 0.08,
+    "duo_gain": 0.06,
+    "duo_secondes": 10,
+    "nuisible_heures": [
+      1.5,
+      4
+    ],
+    "chasse_gain": 0.03,
+    "bonus_max": 60
+  },
+  "semis": [
+    {
+      "k": "souci",
+      "nom": "Souci",
+      "cout": 3,
+      "heures": 1.5,
+      "stade": 0,
+      "bonus": {
+        "nectar": 6
+      }
+    },
+    {
+      "k": "lavande",
+      "nom": "Lavande",
+      "cout": 4,
+      "heures": 2,
+      "stade": 0,
+      "bonus": {
+        "nectar": 8
+      }
+    },
+    {
+      "k": "tournesol",
+      "nom": "Tournesol",
+      "cout": 5,
+      "heures": 3,
+      "stade": 0,
+      "bonus": {
+        "nectar": 10
+      }
+    },
+    {
+      "k": "drosera",
+      "nom": "Drosera",
+      "cout": 5,
+      "heures": 3,
+      "stade": 1,
+      "bonus": {
+        "nectar": 10
+      }
+    },
+    {
+      "k": "chardon",
+      "nom": "Chardon",
+      "cout": 5,
+      "heures": 3,
+      "stade": 1,
+      "bonus": {
+        "nectar": 10
+      }
+    },
+    {
+      "k": "dionee",
+      "nom": "Dionée",
+      "cout": 6,
+      "heures": 4,
+      "stade": 2,
+      "bonus": {
+        "nectar": 12
+      }
+    },
+    {
+      "k": "sarracenie",
+      "nom": "Sarracénie",
+      "cout": 6,
+      "heures": 4,
+      "stade": 2,
+      "bonus": {
+        "nectar": 12
+      }
+    },
+    {
+      "k": "nepenthes",
+      "nom": "Népenthès",
+      "cout": 7,
+      "heures": 5,
+      "stade": 3,
+      "bonus": {
+        "nectar": 14
+      }
+    },
+    {
+      "k": "rose",
+      "nom": "Rose",
+      "cout": 8,
+      "heures": 6,
+      "stade": 4,
+      "bonus": {
+        "nectar": 16
+      }
+    }
+  ]
+}

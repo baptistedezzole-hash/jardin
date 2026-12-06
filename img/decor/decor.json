@@ -1,0 +1,20 @@
+{
+ "version": 1796580058,
+ "images": [
+  "scene",
+  "papillon-1",
+  "papillon-2",
+  "papillon-3",
+  "nuage",
+  "touffe-1",
+  "touffe-2",
+  "touffe-3",
+  "touffe-4"
+ ],
+ "scene": {
+  "x": 0.205,
+  "y": 0.1333,
+  "w": 0.6525,
+  "h": 0.7822
+ }
+}
