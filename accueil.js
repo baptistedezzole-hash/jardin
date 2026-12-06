@@ -75,7 +75,10 @@ html.ja-code #btSerre { display: none !important; }
 .jaPC .non { background: none; color: #6b4a2b; text-decoration: underline; }
 .jaErreur { color: #fff; background: rgba(190,40,40,.88); font-weight: 800; font-size: 13.5px; padding: 4px 12px; border-radius: 999px; }
 html.tourne .jaBarre, html.basse .jaBarre { gap: 5px; }
-#jaRetourSerre { margin-top: 6px; }
+/* retour à la serre depuis l'écran du code : toujours visible en haut à gauche (le panneau du code dépasse sur un téléphone couché) */
+#jaRetourSerre { display: none; position: fixed; top: 10px; left: max(12px, var(--sa-l)); z-index: 12; align-items: center; gap: 8px; text-decoration: none; }
+#jaRetourSerre i { width: 0; height: 0; border: 7px solid transparent; border-right: 9px solid #8a7050; border-left: 0; }
+html.ja-code:not(.ja-jeu) #jaRetourSerre { display: flex; }
 /* ---- en partie : bouton pause en coin et menu */
 #jaPauseBt { position: fixed; top: 5px; left: max(10px, var(--sa-l)); width: 36px; height: 36px; border-radius: 50%; z-index: 12; padding: 0;
   background: rgba(253,243,226,.94); box-shadow: 0 2px 0 rgba(0,0,0,.25); display: none; align-items: center; justify-content: center;
@@ -297,9 +300,9 @@ html.ja-jeu #hud { padding-left: calc(max(10px, var(--sa-l)) + 44px); }
     q("#ecranTitre").classList.remove("cache");
     let r = q("#jaRetourSerre");
     if (!r) {
-      r = document.createElement("button"); r.id = "jaRetourSerre"; r.className = "lien"; r.textContent = "Retour à la serre";
+      r = document.createElement("button"); r.id = "jaRetourSerre"; r.className = "jaPetit"; r.innerHTML = "<i></i>Retour à la serre";
       r.onclick = () => { if (mode === "hote" && !S) { try { Reseau.fermer(); } catch (e) {} } quitterPartie(false); };
-      q("#ecranTitre .panneau").appendChild(r);
+      document.body.appendChild(r);
     }
   }
 
@@ -381,6 +384,7 @@ html.ja-jeu #hud { padding-left: calc(max(10px, var(--sa-l)) + 44px); }
   // ---------------------------------------------------------------- surveillance douce
   setInterval(() => {
     html.classList.toggle("ja-jeu", !!mode && !ouvert);
+    if (mode && codeOuvert && S) { codeOuvert = false; html.classList.remove("ja-code"); }
     if (!mode && pause) fermerPause();
     if (ouvert) { if (window.__serre && !__serre.ouvert) { ouvert = false; } else { majBarre(); return; } }
     // rien à l'écran (lancement, partie finie ailleurs, reprise ratée) : la serre redevient l'accueil

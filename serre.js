@@ -1,6 +1,7 @@
 // Jardin à deux — la serre commune : progression partagée par le couple, entre les parties.
 // État gardé dans le téléphone et partagé à deux par les relais (serre-local.js, sans PC) ; catalogue dans serre-catalogue.json.
 // Branchements dans jeu.js : nouvelleSim -> Serre.depart(sim) ; finir -> Serre.gagner(S) ; majFin -> Serre.majFin(V).
+// Récompenses de fin de niveau (progression) : Serre.recompenses(f) — voir « récompenses de fin de niveau » plus bas.
 "use strict";
 (function () {
   const BASE = location.pathname.replace(/[^/]*$/, "");
@@ -213,11 +214,34 @@
     Rogue.vue = function (S) { const v = vueOrig.call(Rogue, S); if (S && S.rg && S.rg.offerte > 0) v.rl = 0; return v; };
   }
 
+  // ------------------------------------------------------------ récompenses de fin de niveau (point d'accroche pour la progression)
+  // Serre.recompenses(f) : f(info) -> [{ cle, n }] (ou un seul objet, ou rien). Appelée à chaque fin de partie, chez l'hôte comme
+  //   chez l'invité, avec info = { partie, gagne, vague, coeurs, niveau, etoiles, avant, mieux, debloque } (niveau = id de jeu\niveaux.js,
+  //   etoiles/avant/mieux/debloque = S.nv.res). Chaque cle n'est comptée qu'UNE fois dans la serre commune (ex. "nv-printemps-3e") :
+  //   rejouer un niveau ne redonne pas la même récompense. Les graines s'ajoutent au « +N » de l'écran de fin.
+  // Serre.recompense(cle, n) : ajoute directement n graines une seule fois (même règle).
+  const fRecomp = [];
+  function infoFin(o) {
+    const nv = o.nv || {}, r = nv.res || {};
+    return { partie: o.partie || "", gagne: o.gagne, vague: o.vague, coeurs: o.coeurs, niveau: nv.id || null,
+      etoiles: r.e || 0, avant: r.avant || 0, mieux: !!r.mieux, debloque: r.debloque || null };
+  }
+  function listeRecomp(info) {
+    const l = [];
+    fRecomp.forEach(f => { try { const r = f(info); (Array.isArray(r) ? r : r ? [r] : []).forEach(x => { if (x && x.cle && +x.n > 0) l.push({ cle: String(x.cle), n: Math.floor(+x.n) }); }); } catch (e) {} });
+    return l;
+  }
+  function recompense(cle, n) { if (!cle || !(+n > 0) || !window.SerreLocal) return false; SerreLocal.gain("rc-" + cle, Math.floor(+n), { parties: 0 }); return true; }
+  const recuesFin = new Set();
+  function donnerRecomp(info) { listeRecomp(info).forEach(x => { if (!recuesFin.has(x.cle)) { recuesFin.add(x.cle); recompense(x.cle, x.n); } }); }
+
   const envoyees = new Set();
   function gagner(S) {
     if (!S || !S.partie || envoyees.has(S.partie) || !Z.dispo) return;
     envoyees.add(S.partie);
     api("/gain", { partie: S.partie, gagne: S.fin === "gagne", vague: S.stats ? S.stats.vague : S.v, coeurs: Math.max(0, S.coeurs) }).catch(() => {});
+    // les étoiles du niveau sont notées juste après (niveaux.js enveloppe finir) : on attend la fin du tour
+    setTimeout(() => donnerRecomp(infoFin({ partie: S.partie, gagne: S.fin === "gagne", vague: S.stats ? S.stats.vague : S.v, coeurs: Math.max(0, S.coeurs), nv: S.nv })), 0);
   }
 
   // écran de fin : « +N graines » (calculé ici, comme le serveur : l'invité voit le même nombre)
@@ -239,7 +263,9 @@
     fin.querySelector("#btSerreFin").classList.toggle("cache", !ok);
     if (!ok) return;
     const st = V.st || {};
-    const n = gainPartie(V.fin === "gagne", st.vague || V.v, V.co);
+    const info = infoFin({ gagne: V.fin === "gagne", vague: st.vague || V.v, coeurs: V.co, nv: V.nv });
+    const n = gainPartie(info.gagne, info.vague, info.coeurs) + listeRecomp(info).reduce((s, x) => s + x.n, 0);
+    donnerRecomp(info);   // l'invité reçoit aussi les récompenses (comptées une seule fois dans la serre commune)
     g.innerHTML = `<span class="plus">+<b>0</b></span><span class="graine grosse"></span>`;
     const b = g.querySelector("b"), t0 = performance.now();
     g.classList.remove("pop"); void g.offsetWidth; g.classList.add("pop");
@@ -849,7 +875,8 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden && Z.cat) rafraichir(); });
   addEventListener("resize", () => { if (Z.ouvert) setTimeout(() => { taille(); }, 100); });
 
-  window.Serre = { depart, gagner, majFin, ouvrir, fermer, gainPartie, get dispo() { return Z.dispo; } };
+  window.Serre = { depart, gagner, majFin, ouvrir, fermer, gainPartie, recompense,
+    recompenses(f) { if (typeof f === "function") fRecomp.push(f); }, get dispo() { return Z.dispo; } };
   // accès pour les tests automatiques
   window.__serre = {
     get e() { return Z.e; }, get dispo() { return Z.dispo; }, get ouvert() { return Z.ouvert; }, get anim() { return { sf: A.sf, cible: A.cible, fill: A.fill, balai: A.balai }; },
