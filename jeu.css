@@ -187,3 +187,11 @@ html.basse .option img { height: 48px; } html.basse .option .ico { font-size: 34
 .objet.r-commun { --rc: #a08a62; } .objet.r-rare { --rc: #2f86cc; } .objet.r-epique { --rc: #9347dc; } .objet.r-legendaire { --rc: #e09400; background: #fff3c9; }
 .objet.r-pacte { --rc: #d8343c; background: #fbe3df; } .objet.r-transfo { --rc: #1fa870; background: #dff7ea; }
 html.basse #btObjets { width: 40px; height: 40px; } html.basse #panneauObjets { bottom: 54px; }
+/* objets-fx (06/12) : icônes dessinées à la place des emoji du téléphone */
+.outil { display: flex; align-items: center; justify-content: center; padding: 0; }
+.outil img { width: 30px; height: 30px; object-fit: contain; display: block; pointer-events: none; filter: drop-shadow(0 1px 0 rgba(0,0,0,.25)); }
+.ico-txt { height: 1.15em; width: auto; vertical-align: -0.25em; }
+.coeurs .ico-txt { height: 18px; margin-right: 1px; }
+.carte .ico svg, .carte .cadenas svg { display: block; filter: drop-shadow(0 1px 0 rgba(0,0,0,.2)); }
+.carte .cadenas svg { width: 26px; height: 26px; }
+.ico-pousse { display: inline-flex; align-items: center; }

@@ -279,7 +279,7 @@ function pas(dt) {
 function gagnerNectarTemps(dt) {
   S.tNectar += dt;
   if (S.tNectar >= 7) { S.tNectar -= 7; S.nectar += 25; }
-  if (S.nectar > 1500) S.nectar = 1500;
+  if (S.nectar > NECTAR_MAX) S.nectar = NECTAR_MAX;
 }
 
 function actionsPlantes(dt) {
@@ -295,7 +295,7 @@ function actionsPlantes(dt) {
     const x0 = p.c + 0.5;
     switch (p.k) {
       case "tournesol":
-        if (p.t <= 0) { p.t = 8; const g = Rogue.nectar(S, 25 * (S.am.includes("soleil") ? 1.5 : 1) * pal); S.nectar = Math.min(1500, S.nectar + g); ev("nectar", { p: p.id, g }); }
+        if (p.t <= 0) { p.t = 8; const g = Rogue.nectar(S, 25 * (S.am.includes("soleil") ? 1.5 : 1) * pal); S.nectar = Math.min(NECTAR_MAX, S.nectar + g); ev("nectar", { p: p.id, g }); }
         break;
       case "souci":
         if (p.t <= 0) {
@@ -591,7 +591,7 @@ function traiterEv(e) {
     case "maison": flashMaison = 1; vibrer(120); bandeau("Un monstre est entré dans la maison !", true, 1.6); break;
     case "combo": { const cb = COMBOS.find(c => c.id === e.cb); bandeau("Combo : " + cb.nom + " !", false, 2.2, "combo"); vibrer(40); break; }
     case "bandeau": bandeau(e.txt, e.rouge, e.petit ? 1.4 : 2.2); break;
-    case "outil": bandeau(OUTILS[e.k].nom + " !", false, 1.5); if (e.k === "essaim") essaim = 1.2; break;
+    case "outil": bandeau(OUTILS[e.k].nom + " !", false, 1.5); if (e.k === "essaim" && !window.ObjetsFx) essaim = 1.2; break;
     case "recompense": { const o = e.o; bandeau(nomOption(o) + " !", false, 1.8); break; }
     case "pret": a(e.p).pulse = 0.6; break;
     case "monte": { (S ? S.plantes : (V.P || []).map(p => ({ id: p[0], k: p[1], c: p[2], l: p[3] }))).filter(p => p.k === e.k).forEach(p => { scintille(p.c + 0.5, p.l, "#ffd54a"); a(p.id).pulse = 1.3; }); bandeau(PLANTES[e.k].nom + " " + "★".repeat(e.n), false, 1.4); vibrer(30); break; }
@@ -839,10 +839,14 @@ function dessinerCombos(C, plantesParId, t) {
     const x1 = px(p.c + 0.5), y1 = py(p.l) + CEL * 0.75, x2 = px(q.c + 0.5), y2 = py(q.l) + CEL * 0.75;
     ctx.save();
     ctx.strokeStyle = cid === "tir" ? "#fff36b" : cid === "sirop" ? "#ffb347" : "#ff7ab8";
-    ctx.lineWidth = 3; ctx.setLineDash([4, 6]); ctx.lineDashOffset = -t * 30; ctx.globalAlpha = 0.85;
+    // lien lisible sur téléphone : bord sombre + trait coloré épais (proportionnels à la case)
+    const ep = Math.max(3, CEL * 0.085), coul = ctx.strokeStyle; ctx.lineCap = "round";
+    ctx.globalAlpha = 0.55; ctx.strokeStyle = "rgba(60,30,10,.8)"; ctx.lineWidth = ep + Math.max(2, CEL * 0.04);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.strokeStyle = coul; ctx.lineWidth = ep; ctx.setLineDash([CEL * 0.12, CEL * 0.1]); ctx.lineDashOffset = -t * CEL * 0.5; ctx.globalAlpha = 0.95;
     ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
     ctx.setLineDash([]);
-    for (let i = 0; i < 3; i++) { const f = (t * 0.7 + i / 3) % 1; ctx.fillStyle = "#fff"; ctx.globalAlpha = 1 - Math.abs(f - 0.5) * 2; ctx.beginPath(); ctx.arc(x1 + (x2 - x1) * f, y1 + (y2 - y1) * f - CEL * 0.05, 2.5, 0, 7); ctx.fill(); }
+    for (let i = 0; i < 3; i++) { const f = (t * 0.7 + i / 3) % 1; ctx.fillStyle = "#fff"; ctx.globalAlpha = 1 - Math.abs(f - 0.5) * 2; ctx.beginPath(); ctx.arc(x1 + (x2 - x1) * f, y1 + (y2 - y1) * f, Math.max(2.5, CEL * 0.05), 0, 7); ctx.fill(); }
     ctx.restore();
   }
 }
@@ -971,8 +975,8 @@ function majHud() {
   const ph = V.ph;
   $("#vagueTxt").textContent = ph === "prepa" ? (V.v === 1 ? `Préparez le jardin… ${V.tp}` : `Vague ${V.v}/${NB_VAGUES} dans ${V.tp}`) : `Vague ${V.v}/${NB_VAGUES}`;
   $("#vagueBarre").style.width = Math.round(100 * (V.pr || 0)) + "%";
-  const coeurs = "❤️".repeat(Math.max(0, Math.min(9, V.co))) + (V.co > 9 ? "+" : "");
-  if ($("#coeurs").textContent !== coeurs) $("#coeurs").textContent = coeurs || "💔";
+  const nCo = Math.max(0, Math.min(9, V.co)), cleCo = nCo + (V.co > 9 ? "+" : "");   // cœurs dessinés (plus d'emoji)
+  if ($("#coeurs").dataset.n !== cleCo) { $("#coeurs").dataset.n = cleCo; $("#coeurs").innerHTML = nCo ? ICO.coeur.repeat(nCo) + (V.co > 9 ? "+" : "") : "0"; }
   // outils
   const outils = (V.am || []).filter(x => x.startsWith("o:")).map(x => x.slice(2));
   const cleO = outils.join(",") + "|" + JSON.stringify(V.ou) + ph;
@@ -981,7 +985,7 @@ function majHud() {
     $("#outils").innerHTML = "";
     outils.forEach(k => {
       const b = document.createElement("button");
-      b.className = "outil"; b.textContent = OUTILS[k].ico; b.title = OUTILS[k].nom;
+      b.className = "outil"; b.innerHTML = `<img src="img/o-${k}.png" alt="">`; b.title = OUTILS[k].nom;
       b.disabled = !!(V.ou && V.ou[k]) || ph !== "vague";
       b.onclick = (e) => { e.stopPropagation(); actionLocale({ a: "outil", k }); };
       $("#outils").appendChild(b);
@@ -1021,17 +1025,17 @@ function majCartes() {
       const b = document.createElement("button");
       b.className = "carte"; b.dataset.k = k;
       b.style.setProperty("--coul", COUL[moi]);
-      b.innerHTML = `<img src="img/p-${k}.png" alt=""><span class="cout">${coutDe(k)}</span><i class="rc"></i><span class="cadenas">🔒</span>`;
+      b.innerHTML = `<img src="img/p-${k}.png" alt=""><span class="cout">${coutDe(k)}</span><i class="rc"></i><span class="cadenas">${ICO.cadenas}</span>`;
       b.onclick = (e) => { e.stopPropagation(); choisirCarte(k); };
       zone.appendChild(b);
     });
     const p = document.createElement("button");
-    p.className = "carte pelle"; p.dataset.k = "pelle"; p.innerHTML = `<span class="ico">⛏️</span><span class="cout">½</span>`;
+    p.className = "carte pelle"; p.dataset.k = "pelle"; p.innerHTML = `<span class="ico">${ICO.pelle}</span><span class="cout">½</span>`;
     p.onclick = (e) => { e.stopPropagation(); choisirCarte("pelle"); };
     zone.appendChild(p);
     if (V.eco) {
       const m = document.createElement("button");
-      m.className = "carte monter"; m.dataset.k = "monter"; m.innerHTML = `<span class="ico">⬆️</span><span class="cout">★</span>`;
+      m.className = "carte monter"; m.dataset.k = "monter"; m.innerHTML = `<span class="ico">${ICO.monter}</span><span class="cout">★</span>`;
       m.onclick = (e) => { e.stopPropagation(); choisirCarte("monter"); };
       zone.appendChild(m);
     }
@@ -1090,7 +1094,7 @@ function toucherCase(c, l) {
     if (!p) return;
     const cm = V.eco && V.eco.cm ? V.eco.cm[p.k] : 0;
     if (!cm) { info(p.k === "tournesol" ? "Le tournesol ne monte pas." : "Déjà au maximum."); return; }
-    if (V.n < cm) { info(`Pas assez de nectar (${cm} 🍯).`); vibrer(20); return; }
+    if (V.n < cm) { info(`Pas assez de nectar (${cm} ${ICO.nectar}).`); vibrer(20); return; }
     actionLocale({ a: "monter", k: p.k });
     return;
   }
@@ -1099,9 +1103,9 @@ function toucherCase(c, l) {
     return;
   }
   if (p) { info("Cette case est déjà prise."); return; }
-  if (V.eco && V.eco.pl >= V.eco.mx) { info("Jardin plein : achète une place 🌱"); vibrer(20); const el = document.getElementById("places"); if (el) { el.classList.remove("secoue"); void el.offsetWidth; el.classList.add("secoue"); } return; }
+  if (V.eco && V.eco.pl >= V.eco.mx) { info("Jardin plein : achète une place " + ICO.pousse); vibrer(20); const el = document.getElementById("places"); if (el) { el.classList.remove("secoue"); void el.offsetWidth; el.classList.add("secoue"); } return; }
   const k = carteChoisie, d = PLANTES[k];
-  if (V.n < coutDe(k)) { info(`Pas assez de nectar (${coutDe(k)} 🍯).`); vibrer(20); return; }
+  if (V.n < coutDe(k)) { info(`Pas assez de nectar (${coutDe(k)} ${ICO.nectar}).`); vibrer(20); return; }
   if ((V.rc || {})[k] > 0) { info(`${d.nom} repousse encore…`); return; }
   actionLocale({ a: "planter", k, c, l });
   carteChoisie = null; majCartes(); info("");

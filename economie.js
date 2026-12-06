@@ -23,7 +23,7 @@ window.Eco = (function () {
   function depart() { return DEPART_ECO.slice(); }
 
   // ---------------------------------------------------------------- place
-  function places(S) { return PLACES_DEPART + Math.max(0, S.v - 1) + S.eco.ach; }
+  function places(S) { return PLACES_DEPART + ((S.nv && S.nv.places) || 0) + Math.max(0, S.v - 1) + S.eco.ach; }
   function coutPlace(S) { const n = S.eco.ach; return 60 + 40 * n + 10 * n * n; }
   function placeRefus(S) { return S.eco && S.plantes.length >= places(S) ? "jardin plein" : null; }
   function acheterPlace(S) {
@@ -64,9 +64,9 @@ window.Eco = (function () {
   // true = l'écran de choix s'ouvre ; false = on passe directement à la préparation de la vague suivante
   function finDeVague(S) {
     nouvellePlante(S);
-    const o = OUTILS_DONNES[S.v];
+    const o = ((S.nv && S.nv.out) || OUTILS_DONNES)[S.v];   // le jardin (niveaux.js) peut donner ses outils plus tôt
     if (o && !S.am.includes("o:" + o)) S.am.push("o:" + o);
-    if (VAGUES_RECOMPENSE.includes(S.v)) return true;
+    if (((S.nv && S.nv.rec) || VAGUES_RECOMPENSE).includes(S.v)) return true;
     ev("vagueFinie", { v: S.v });
     S.v++; S.ph = "prepa"; S.tPhase = 12; S.choix = []; S.votes = {};
     return false;
@@ -76,8 +76,9 @@ window.Eco = (function () {
   // ---------------------------------------------------------------- monstres d'élite et boss en trois phases
   function nouveau(S, m) {
     const def = MONSTRES[m.k];
-    if (def.boss || m.k === "nains" || S.v < 6) return;
-    if (Math.random() < Math.min(0.42, 0.06 * (S.v - 5))) { m.elite = true; m.pv = m.pvMax = Math.round(m.pvMax * 2); }
+    const [des, taux] = (S.nv && S.nv.elite) || [6, 0.06];   // dès quelle vague, et chance en plus par vague (réglé par jardin)
+    if (def.boss || m.k === "nains" || S.v < des) return;
+    if (Math.random() < Math.min(0.42, taux * (S.v - des + 1))) { m.elite = true; m.pv = m.pvMax = Math.round(m.pvMax * 2); }
   }
   function renfort(S, liste) {
     liste.forEach(([k, n]) => { for (let i = 0; i < n; i++) { const m = ajouterMonstre(k, Math.floor(Math.random() * LIGNES), 9.25 + Math.random() * 1.5); nouveau(S, m); } });
@@ -135,7 +136,8 @@ window.Eco = (function () {
         const [c, l] = s.split(",").map(Number);
         ctx.fillStyle = `rgba(120,255,140,${a})`; ctx.fillRect(px(c) + 3, py(l) + 3, CEL - 6, CEL - 6);
         ctx.lineWidth = 3; ctx.strokeStyle = `rgba(200,255,120,${0.55 + a})`; ctx.strokeRect(px(c) + 4, py(l) + 4, CEL - 8, CEL - 8);
-        ctx.fillStyle = "#fff"; ctx.fillText("🔗", px(c) + CEL / 2, py(l) + CEL / 2);
+        if (window.ObjetsFx && ObjetsFx.maillons) ObjetsFx.maillons(ctx, px(c) + CEL / 2, py(l) + CEL / 2, CEL * 0.34);
+        else { ctx.fillStyle = "#fff"; ctx.fillText("+", px(c) + CEL / 2, py(l) + CEL / 2); }
       });
       ctx.restore();
     }
@@ -153,7 +155,7 @@ window.Eco = (function () {
       }
       if (carte === "monter") {
         const c = (V.eco.cm || {})[p.k];
-        const txt = c ? "⬆ " + c : p.k === "tournesol" ? "–" : "max";
+        const txt = c ? "▲ " + c : p.k === "tournesol" ? "–" : "max";
         ctx.font = `900 ${Math.round(CEL * 0.19)}px sans-serif`;
         ctx.lineWidth = 4; ctx.strokeStyle = "rgba(60,40,0,.9)"; ctx.strokeText(txt, x, py(p.l) + CEL * 0.1);
         ctx.fillStyle = c && V.n >= c ? "#ffe27a" : "#ff8a7a"; ctx.fillText(txt, x, py(p.l) + CEL * 0.1);
@@ -161,7 +163,7 @@ window.Eco = (function () {
     });
     // couronne des élites
     ctx.font = `${Math.round(CEL * 0.26)}px sans-serif`;
-    vue_.M.forEach(m => { if (m.elite) ctx.fillText("👑", px(m.x), py(m.l) + CEL * 0.02 + Math.sin(t * 4 + m.id) * 2); });
+    vue_.M.forEach(m => { if (!m.elite) return; const yy = py(m.l) + CEL * 0.02 + Math.sin(t * 4 + m.id) * 2; if (window.ObjetsFx) ObjetsFx.couronne(ctx, px(m.x), yy, CEL * 0.3); else ctx.fillText("★", px(m.x), yy); });
     ctx.restore();
   }
 

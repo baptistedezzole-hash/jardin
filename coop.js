@@ -173,7 +173,7 @@
     if (i < 0 || c.dons[i].de === qui) return;
     const d = c.dons.splice(i, 1)[0];
     const g = d.q + R.bonusDon;
-    S.nectar = Math.min(1500, S.nectar + g);
+    S.nectar = Math.min(NECTAR_MAX, S.nectar + g);
     if (S.stats) S.stats.dons = (S.stats.dons || 0) + 1;
     envoyer("pris", { id, g });
     donPris(id, g, d);
@@ -188,7 +188,7 @@
       d.reste -= dt;
       if (d.reste <= 0) {      // pas attrapé : le nectar revient dans le pot, sans le petit plus
         c.dons.splice(i, 1);
-        S.nectar = Math.min(1500, S.nectar + d.q);
+        S.nectar = Math.min(NECTAR_MAX, S.nectar + d.q);
         envoyer("donfin", { id: d.id });
       }
     }
@@ -210,7 +210,7 @@
     son("nectar"); vib(25);
   }
   function direRefus(r) {
-    info(r === "nectar" ? `Pas assez de nectar pour en offrir (${R.don} 🍯).` : "Ton cadeau précédent est encore tout frais, attends un peu.");
+    info(r === "nectar" ? `Pas assez de nectar pour en offrir (${R.don} nectar).` : "Ton cadeau précédent est encore tout frais, attends un peu.");
   }
   function demanderDon(x, y) {
     if (mode === "hote") offrir("a", x, y); else envoyer("don", { x: +x.toFixed(2), y: +y.toFixed(2) });

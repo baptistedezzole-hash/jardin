@@ -10,10 +10,10 @@
   if (typeof nouvelleSim !== "function") return;
 
   const EVTS = {
-    pluie:  { ic: "🍯", nom: "Pluie de nectar", txt: "🍯 Pluie de nectar : ×2 !" },
-    lune:   { ic: "🌕", nom: "Lune rouge", txt: "🌕 Lune rouge : +8 🍯 !" },
-    averse: { ic: "🌧️", nom: "Averse", txt: "🌧️ Averse : ça soigne !" },
-    tresor: { ic: "✨", nom: "Chasse au trésor", txt: "✨ Monstres dorés : +60 🍯 !" },
+    pluie:  { ic: "", nom: "Pluie de nectar", txt: "Pluie de nectar : ×2 !" },          // plus d'emoji (06/12)
+    lune:   { ic: "", nom: "Lune rouge", txt: "Lune rouge : +8 nectar !" },
+    averse: { ic: "", nom: "Averse", txt: "Averse : ça soigne !" },
+    tresor: { ic: "", nom: "Chasse au trésor", txt: "Monstres dorés : +60 nectar !" },
   };
   const AIDE_CD = 10, AIDE_SEUIL = 0.75, AIDE_SOIN = 0.4, AIDE_BOOST = 4, CROISE = 1.25, NB_DORES = 3;
 
@@ -88,7 +88,7 @@
     let g = 0;
     if (evt() === "lune") g += 8;
     if (m.dore) g += 60;
-    if (g) { S.nectar = Math.min(1500, S.nectar + g); if (m.dore || g > 8) ev("tresor", { x: m.x, l: m.l, g }); }
+    if (g) { S.nectar = Math.min(NECTAR_MAX, S.nectar + g); if (m.dore || g > 8) ev("tresor", { x: m.x, l: m.l, g }); }
   };
 
   // combos à deux : on retient les plantes liées à une plante de l'autre
@@ -215,17 +215,15 @@
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     // étincelle sur les monstres dorés
     if (b.d && b.d.length) {
-      ctx.font = `${Math.round(CEL * 0.28)}px sans-serif`;
-      vue.M.forEach(m => { if (b.d.includes(m.id)) ctx.fillText("✨", px(m.x) + CEL * 0.22, py(m.l) + CEL * 0.25 + Math.sin(t * 5 + m.id) * 3); });
+      vue.M.forEach(m => { if (b.d.includes(m.id) && window.ObjetsFx) ObjetsFx.etincelle(ctx, px(m.x) + CEL * 0.22, py(m.l) + CEL * 0.25 + Math.sin(t * 5 + m.id) * 3, CEL * 0.16, t * 3 + m.id); });
     }
     // 💞 entre deux plantes de joueurs différents liées par un combo
     if (vue.C && vue.C.length && mode !== "solo") {
       const parId = new Map(vue.P.map(p => [p.id, p]));
-      ctx.font = `${Math.round(CEL * 0.24 * (1 + 0.08 * Math.sin(t * 4)))}px sans-serif`;
       vue.C.forEach(([ia, ib]) => {
         const p = parId.get(ia), q = parId.get(ib);
         if (!p || !q || !p.j || !q.j || p.j === q.j) return;
-        ctx.fillText("💞", (px(p.c + 0.5) + px(q.c + 0.5)) / 2, (py(p.l) + py(q.l)) / 2 + CEL * 0.42);
+        if (window.ObjetsFx) ObjetsFx.deuxCoeurs(ctx, (px(p.c + 0.5) + px(q.c + 0.5)) / 2, (py(p.l) + py(q.l)) / 2 + CEL * 0.42, CEL * 0.3, t + ia * 0.37);
       });
     }
     // 💚 sur les plantes abîmées de l'autre (coup de main prêt)
@@ -235,7 +233,7 @@
         const x = px(p.c + 0.5) + CEL * 0.3, y = py(p.l) + CEL * 0.12 + Math.sin(t * 4 + p.id) * 3, r = CEL * 0.17;
         ctx.fillStyle = "rgba(255,255,255,.92)"; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
         ctx.lineWidth = 2; ctx.strokeStyle = COUL[p.j === "a" ? "b" : "a"]; ctx.stroke();
-        ctx.font = `${Math.round(r * 1.25)}px sans-serif`; ctx.fillStyle = "#000"; ctx.fillText("💚", x, y + 1);
+        if (window.ObjetsFx) ObjetsFx.coeur(ctx, x, y + 1, r * 1.3, "#6fd14a", "#24461a");
       });
     }
     ctx.restore();
@@ -266,9 +264,9 @@
         const b = bxv();
         let txt = "", cls = "cache";
         if (b && b.pl) {
-          if (V.ph === "vague" && b.e) { txt = EVTS[b.e].ic + " " + EVTS[b.e].nom; cls = "actif"; }
-          else if (V.ph === "prepa" && b.pl[V.v]) { txt = "Arrive : " + EVTS[b.pl[V.v]].ic + " " + EVTS[b.pl[V.v]].nom; cls = ""; }
-          else if (V.ph === "recompense" && b.pl[V.v + 1]) { txt = "Ensuite : " + EVTS[b.pl[V.v + 1]].ic + " " + EVTS[b.pl[V.v + 1]].nom; cls = ""; }
+          if (V.ph === "vague" && b.e) { txt = EVTS[b.e].nom; cls = "actif"; }
+          else if (V.ph === "prepa" && b.pl[V.v]) { txt = "Arrive : " + EVTS[b.pl[V.v]].nom; cls = ""; }
+          else if (V.ph === "recompense" && b.pl[V.v + 1]) { txt = "Ensuite : " + EVTS[b.pl[V.v + 1]].nom; cls = ""; }
         }
         const k = txt + cls; if (k === cle) return; cle = k;
         el.textContent = txt; el.className = cls;

@@ -3,7 +3,6 @@
 // Tout ce qui touche à la simulation prend S en paramètre ; l'annonce à l'écran lit seulement la vue V (hôte comme invité).
 window.Vagues = (function () {
   "use strict";
-  const NB = SAISON.length - 1;
   const hasard = (a, b) => a + Math.random() * (b - a);
   const pioche = (arr) => arr[Math.floor(Math.random() * arr.length)];
   function melange(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -12,7 +11,7 @@ window.Vagues = (function () {
   // Tiré une fois par partie : un thème par vague, jamais deux fois la même famille de thème.
   function tirerPlan() {
     const themes = [null], prises = new Set();
-    for (let v = 1; v <= NB; v++) {
+    for (let v = 1; v <= NB_VAGUES; v++) {
       const libres = SAISON[v].pool.filter(id => !themes.includes(id) && !(VAGUES_THEMES[id].fam && prises.has(VAGUES_THEMES[id].fam)));
       const id = pioche(libres.length ? libres : SAISON[v].pool);
       themes.push(id);
@@ -70,7 +69,8 @@ window.Vagues = (function () {
       if (!(f.k === "nains" && file[i + 1] && file[i + 1].k === "nains" && file[i + 1].l === f.l)) t += pas * hasard(0.7, 1.3);
       i++; calme++;
     }
-    if (cr.boss) file.push({ k: "boss", l: 2, dx: 0, t: t + 3 });
+    if (cr.boss === 2) { file.push({ k: "boss", l: 1, dx: 0, t: t + 3 }); file.push({ k: "boss", l: 3, dx: 0.6, t: t + 9 }); }   // le grand nid : deux boss
+    else if (cr.boss) file.push({ k: "boss", l: 2, dx: 0, t: t + 3 });
     S.file = file.sort((x, y) => x.t - y.t); S.tVague = 0; S.totalVague = file.length; S.sortis = 0; S.grosse = false;
   }
 
@@ -78,7 +78,7 @@ window.Vagues = (function () {
   function titre(S) {
     const th = theme(S, S.v), cr = SAISON[S.v];
     if (!th) return "Vague " + S.v;
-    if (cr.boss) return "Dernière vague !";
+    if (cr.boss || S.v === NB_VAGUES) return "Dernière vague !";
     if (cr.drapeau) return "Vague drapeau !";
     return "Vague " + S.v + " : " + th.nom;
   }
@@ -145,7 +145,7 @@ window.Vagues = (function () {
     if (rec && sous) { if (boite.previousElementSibling !== sous) sous.after(boite); }
     else if (boite.parentNode !== parent) parent.appendChild(boite);
     let frise = "";
-    for (let n = 1; n <= NB; n++) frise += `<i class="${n < v ? "fait" : n === v ? "ici" : ""}${SAISON[n].drapeau ? " drap" : ""}${SAISON[n].boss ? " boss" : ""}"></i>`;
+    for (let n = 1; n <= NB_VAGUES; n++) frise += `<i class="${n < v ? "fait" : n === v ? "ici" : ""}${SAISON[n].drapeau ? " drap" : ""}${SAISON[n].boss ? " boss" : ""}"></i>`;
     const quand = rec ? "Ensuite" : "Vague " + v;
     boite.innerHTML = `<b></b><span></span><div class="frise">${frise}</div>`;
     boite.firstChild.textContent = quand + " : " + th.nom;

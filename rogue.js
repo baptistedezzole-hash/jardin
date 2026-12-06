@@ -55,7 +55,7 @@ const Rogue = (() => {
     if (bave) { m.poison = Math.min(60 * bave, (m.poison || 0) + 6 * bave) ; m.poisonT = 4; }
     if (nb(S, "arrosoirdor")) {
       S.rg.orAcc += d / 12;
-      if (S.rg.orAcc >= 1) { const g = Math.floor(S.rg.orAcc); S.rg.orAcc -= g; S.nectar = Math.min(1500, S.nectar + nectar(S, g)); }
+      if (S.rg.orAcc >= 1) { const g = Math.floor(S.rg.orAcc); S.rg.orAcc -= g; S.nectar = Math.min(NECTAR_MAX, S.nectar + nectar(S, g)); }
     }
   }
   function vitesse(S, m) {
@@ -246,7 +246,7 @@ const Rogue = (() => {
       return true;
     }
     if (o.ty === "pacte") {
-      if (o.k === "banquier") { S.nectar = Math.min(1500, S.nectar + 500); S.coeurs -= 1; return true; }
+      if (o.k === "banquier") { S.nectar = Math.min(NECTAR_MAX, S.nectar + 500); S.coeurs -= 1; return true; }
       if (o.k === "compost") {
         const part = PACTES.compost.part ?? 1;   // 06/12 : part des plantes compostées (réglée dans donnees.js)
         const parties = S.plantes.filter((p, i) => part >= 1 || i % Math.round(1 / part) === 0);

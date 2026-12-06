@@ -76,7 +76,8 @@ const VAGUES = [
   { types: [["pourrifruits", 2], ["champitoux", 1], ["tondeurs", 2], ["epouvantards", 1], ["ronceurs", 1], ["nains", 1]] },
   { types: [["pourrifruits", 2], ["limacons", 1], ["tondeurs", 1], ["ronceurs", 1], ["tuyaux", 1], ["champitoux", 1], ["nains", 1]], boss: true },
 ];
-const NB_VAGUES = 12;   // 06/12 : saison plus longue (20-30 min), deux vagues dures de plus avant le boss
+let NB_VAGUES = 12;   // 06/12 : nombre de vagues du jardin en cours (niveaux.js le change : 6 à 10 selon le jardin)
+const NECTAR_MAX = 9999;   // 06/12 : plus de plafond à 1500 (on pouvait se retrouver bloqué)
 
 // ---------------------------------------------------------------- la saison (logique dans vagues.js)
 // Chaque partie tire son programme : pour chaque vague, un thème pris dans le « pool » de son créneau (jamais deux fois la même famille de thème).

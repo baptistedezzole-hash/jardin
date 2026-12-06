@@ -415,14 +415,27 @@ function lancerMoment(e) {
   secousse(0.3);
 }
 function milieu(p, q) { return { x: (X(p.c + 0.5) + X(q.c + 0.5)) / 2, y: (py(p.l) + py(q.l)) / 2 + CEL * 0.72 }; }
+// médaillon du lien : pastille crème cerclée de la couleur du combo, emblème bien lisible dedans (taille téléphone)
+const MED_S = 0.44;   // taille de l'emblème (en cases) ; le grand moment finit à cette taille
+function medaillon(x, y, cb, im, k) {
+  const coul = COUL_COMBO[cb] || "#fff", r = CEL * 0.25 * (k || 1), s = CEL * MED_S * (k || 1), h = s * im.height / im.width;
+  ctx.save();
+  ctx.fillStyle = "rgba(40,25,10,.35)"; ctx.beginPath(); ctx.ellipse(x, y + r * 0.9, r * 0.9, r * 0.28, 0, 0, 7); ctx.fill();   // ombre au sol
+  ctx.fillStyle = "#fff6df"; ctx.strokeStyle = coul; ctx.lineWidth = Math.max(2, CEL * 0.045);
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = "rgba(90,55,20,.55)"; ctx.lineWidth = Math.max(1, CEL * 0.015);
+  ctx.beginPath(); ctx.arc(x, y, r + CEL * 0.03, 0, 7); ctx.stroke();
+  ctx.drawImage(im, x - s / 2, y - h / 2, s, h);
+  ctx.restore();
+}
 function dessinerCombos(vue, dt, t) {
   const parId = new Map(); for (const p of vue.P) parId.set(p.id, p);
   // emblèmes permanents
   for (const c of vue.C || []) {
     if (MOMENTS.some(m => (m.a === c[0] && m.b === c[1]) || (m.a === c[1] && m.b === c[0]))) continue;
     const p = parId.get(c[0]), q = parId.get(c[1]), im = IM["combo-" + c[2]]; if (!p || !q || !im) continue;
-    const m = milieu(p, q), s = CEL * 0.3 * (1 + 0.05 * Math.sin(t * 3 + p.c + p.l)), h = s * im.height / im.width;
-    ctx.drawImage(im, m.x - s / 2, m.y - h / 2 + Math.sin(t * 2.2 + p.c) * CEL * 0.015, s, h);
+    const m = milieu(p, q);
+    medaillon(m.x, m.y + Math.sin(t * 2.2 + p.c) * CEL * 0.015, c[2], im, 1 + 0.05 * Math.sin(t * 3 + p.c + p.l));
   }
   for (let i = MOMENTS.length - 1; i >= 0; i--) {
     const M = MOMENTS[i]; M.t += dt;
@@ -450,9 +463,10 @@ function dessinerCombos(vue, dt, t) {
     }
     if (im) {
       const fin = Math.min(1, Math.max(0, (u - 1.05) / 0.4)), f = fin * fin * (3 - 2 * fin); // rétrécit vers le petit emblème
-      let s = CEL * (1.25 * rebond(u * 3.2) * (1 - f) + 0.3 * f), sy = 1, rot = Math.sin(u * 9) * 0.07 * (1 - f);
+      let s = CEL * (1.25 * rebond(u * 3.2) * (1 - f) + MED_S * f), sy = 1, rot = Math.sin(u * 9) * 0.07 * (1 - f);
       if (M.cb === "machoire" && u > 0.3 && u < 0.62) { const k = (u - 0.3) / 0.32; sy = 1 - 0.45 * Math.sin(k * Math.PI); s *= 1 + 0.12 * Math.sin(k * Math.PI); } // la mâchoire claque
       const h = s * im.height / im.width * sy, y = cy + (m.y - cy) * f;
+      if (f > 0.02) { ctx.save(); ctx.globalAlpha = f; medaillon(m.x, y, M.cb, im, 1); ctx.restore(); }   // la pastille apparaît pendant qu'il rétrécit
       ctx.save(); ctx.translate(m.x, y); ctx.rotate(rot); ctx.drawImage(im, -s / 2, -h / 2, s, h); ctx.restore();
     }
   }
