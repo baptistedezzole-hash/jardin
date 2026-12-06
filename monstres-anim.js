@@ -309,6 +309,7 @@ function eclat(st, at, img, x, y, taille, vx, vy, opt) {
 function dessinerFx(ctx, B, p) {
   const A = ATLAS[p.at]; if (!A) return;
   const r = A.r[p.img]; if (!r) return;
+  if (p.dessin) return p.dessin(ctx, B, p, A, r);   // dessin propre à un monstre (ex. la tomate qui s'écrase)
   const u = p.vie / p.max;
   let al = p.a, sc = 1;
   if (p.sol != null) { if (u > .8) { const k = (u - .8) / .2; al *= 1 - k; sc = 1 - k * .7; } }
@@ -570,65 +571,128 @@ const reculCoup = R => (o, u) => { const r = ressort(u, 0, R.H * .07, 19, 5); pl
 
 // ---------------------------------------------------------------- POURRIFRUIT : tomate pourrie en bottes, elle avance par petits bonds
 // Pantin découpé (planche du 06/12 : corps de face un peu tourné à gauche, 3 expressions, tige, 2 bottes, 4 éclats de jus)
+// Animation : une gelée qui bondit (accroupie, détente, vol, réception écrasée qui tremblote), tige en retard,
+// coup de tête avec grosse anticipation, et à la mort elle gonfle puis s'écrase en SPLAT.
 (function () {
   const A = (window.MONSTRES_ATLAS || {}).pourrifruits;
   if (!A || !A.corps) return;
   const R = rig("pourrifruits", {
-    H: 600, cyc: 1.7, Tatt: 1.15, tFrappe: .44, ombre: .36, Tmort: .3,
+    H: 600, cyc: 1.7, Tatt: 1.15, tFrappe: .44, ombre: .36, Tmort: .42,
     pieces: [
       { n: "bassin", att: [0, -150] },
       { n: "pied_g", img: "pied_g", parent: "bassin", piv: [107, 22], att: [-62, 0] },
       { n: "pied_d", img: "pied_d", parent: "bassin", piv: [103, 22], att: [74, 0] },
-      { n: "corps", img: "corps", parent: "bassin", piv: [203, 400], att: [0, 28], expr: { aie: ["corps_aie", 1, 1, 1], att: ["corps_att", -1, -13, 1] } },
+      { n: "corps", img: "corps", parent: "bassin", piv: [203, 400], att: [0, 28], reste: true, expr: { aie: ["corps_aie", 1, 1, 1], att: ["corps_att", -1, -13, 1] } },
       { n: "tige", img: "tige", parent: "corps", piv: [231, 175], att: [205, 42] },
     ],
     eclats: ["jus1", "jus2", "jus3", "jus2"], tEclat: .22, flaque: "jus4",
-    lancer: { corps: [.05, -.7, 2.2], tige: [-.15, -1.35, -9], pied_g: [-.3, -.5, -7], pied_d: [.32, -.55, 8] },
+    lancer: { tige: [-.2, -1.6, -11], pied_g: [-.45, -.75, -9], pied_d: [.5, -.8, 10] },
     base(o, st, t) {
-      const p = st.ph * 2 * PI, a = st.amp, s = sin(p) * a;
-      const lg = Math.pow(Math.max(0, sin(p)), 1.3) * a, ld = Math.pow(Math.max(0, -sin(p)), 1.3) * a;
-      const haut = abs(sin(p - .25)) * a, imp = choc((p % PI) / PI) * a;
-      const resp = sin(t * 2.4 + st.g * 6) * (1 - a);
-      o.bassin.y = -haut * 34 + imp * 12 + resp * 6; o.bassin.x = -s * 8; o.saut = haut * .6;
-      o.racine.sy = 1 - imp * .08 + haut * .03; o.racine.sx = 1 + imp * .07 - haut * .015;
-      o.corps.r = s * 4 + resp * 1.2;
-      o.corps.sy = 1 - imp * .07 + haut * .03 + resp * .02; o.corps.sx = 1 / Math.pow(o.corps.sy, .8);
-      // bottes : celle qui avance se lève, pointe vers le haut (il marche vers la gauche)
-      o.pied_g.y = -o.bassin.y - lg * 46; o.pied_g.x = -s * 16 - o.bassin.x; o.pied_g.r = lg * 14;
-      o.pied_d.y = -o.bassin.y - ld * 46; o.pied_d.x = s * 16 - o.bassin.x; o.pied_d.r = ld * 14;
-      // la tige et ses feuilles ballottent en retard sur les bonds
+      const p = st.ph * 2 * PI, a = st.amp, b = 1 - a;
+      // un bond par pas : u = 0 accroupie, 0.16 détente, vol, 0.84 réception
+      const u = (p % PI) / PI, gauche = (p % (2 * PI)) < PI;
+      const y = kf(u, [[0, 0], [.16, 12, "out"], [.5, -125, "out"], [.84, 0, "in"], [1, 0]]);
+      const air = kf(u, [[0, 0], [.18, 0], [.32, 1, "out"], [.72, 1], [.84, 0, "in"], [1, 0]]);
+      const ecr = kf(u, [[0, .84], [.14, .8, "out"], [.26, 1.17, "in"], [.46, 1.05, "out"], [.72, .98], [.84, 1.1, "in"], [.88, .76, "out"], [1, .84]])
+        + ressort(u, .88, .07, 46, 10);
+      // à l'arrêt : elle respire et, de temps en temps, sautille d'impatience
+      const resp = sin(t * 2.4 + st.g * 6);
+      const ti = (t + st.g * 7.3) % 3.6;
+      const yi = ti < .62 ? kf(ti, [[0, 0], [.1, 7, "out"], [.26, -30, "out"], [.42, 0, "in"], [.62, 0]]) : 0;
+      const ei = ti < .62 ? kf(ti, [[0, 1], [.1, .86, "out"], [.2, 1.1, "in"], [.34, 1.02], [.42, 1.06, "in"], [.47, .84, "out"], [.62, 1, "elas"]]) : 1;
+      o.bassin.y = y * a + (yi + resp * 5) * b; o.bassin.x = 0;
+      o.saut = (-y / 125) * a + (-yi / 50) * b;
+      // la gelée s'écrase / s'étire (le volume reste à peu près le même)
+      const sy = (ecr - 1) * a + (ei - 1 + resp * .03) * b + 1;
+      o.corps.sy = sy; o.corps.sx = 1 / Math.pow(sy, .85);
+      o.racine.sy = 1 + (sy - 1) * .25; o.racine.sx = 1 / Math.pow(o.racine.sy, .8);
+      // penchée en avant au vol, en arrière à l'accroupi
+      o.corps.r = kf(u, [[0, 4], [.16, 7, "out"], [.32, -9, "out"], [.7, -3], [.84, 5, "in"], [1, 4]]) * a + resp * 1.2 * b;
+      // bottes : elles décollent un peu après le corps, celle qui mène part devant, pointe levée ; l'autre traîne
+      const yp = -o.bassin.y + y * .86 * a + yi * .75 * b;
+      const lead = gauche ? o.pied_g : o.pied_d, trail = gauche ? o.pied_d : o.pied_g;
+      lead.y = yp - air * 10 * a; lead.x = -air * 22 * a; lead.r = air * 18 * a;
+      trail.y = yp; trail.x = air * 14 * a; trail.r = -air * 12 * a;
+      // à l'arrêt : petit tapotement de botte pendant l'impatience
+      if (ti > .62 && ti < 1.1) o.pied_g.r += sin((ti - .62) * 26) * 6 * b * (1 - (ti - .62) / .48);
+      // la tige fouette en retard sur les bonds
       o.tige.sx = o.tige.sy = .62;
-      o.tige.r = sin(t * 7 + st.g * 5) * 4 * (1 - a) + (sin(2 * p - 1.2) * 9 - imp * 8) * a;
+      o.tige.r = (kf(u, [[0, -4], [.16, -10, "out"], [.34, 16, "out"], [.62, 4], [.84, -2], [.9, -14, "out"], [1, -4]]) + ressort(u, .86, 8, 38, 8)) * a
+        + (sin(t * 3.1 + st.g * 5) * 4 + (ti < .7 ? sin(ti * 22) * 10 * (1 - ti / .7) : 0)) * b;
     },
     vie(st, R2, dt, phAvant) {
-      if (st.amp > .5 && Math.floor(phAvant * 2) !== Math.floor(st.ph * 2)) pouf(st, st.cx + st.haut * .06, st.bas - st.haut * .03, st.haut * .12, st.haut * .25, -st.haut * .08, .3).a = .5;
+      // à la réception de chaque bond : poussière, et parfois une goutte de jus
+      if (st.amp > .5 && Math.floor(phAvant * 2 - .84) !== Math.floor(st.ph * 2 - .84)) {
+        const H = st.haut;
+        pouf(st, st.cx + H * .12, st.bas - H * .03, H * .11, H * .3, -H * .06, .3).a = .45;
+        pouf(st, st.cx - H * .1, st.bas - H * .03, H * .09, -H * .22, -H * .05, .28).a = .4;
+        if (Math.random() < .35) eclat(st, "pourrifruits", "jus2", st.cx + rnd(-.1, .1) * H, st.bas - H * .45, H * .05, rnd(-.3, .3) * H, -rnd(.5, .8) * H, { max: .5 });
+      }
     },
     attaque(o, t) {
-      // il recule, se gonfle et fonce tête la première (vers la gauche)
-      const a0 = .3, a1 = .44;
-      const dx = kf(t, [[0, 0], [a0, 30], [a1 - .02, -60, "in3"], [1.1, 0, "elas"]]); o.bassin.x += dx;
-      o.bassin.y += kf(t, [[0, 0], [a0, 14], [a1 - .03, -34, "in"], [a1 + .04, 10, "out"], [1, 0]]);
-      o.pied_g.y = -o.bassin.y; o.pied_d.y = -o.bassin.y; o.pied_g.x -= dx * .6; o.pied_d.x -= dx * .6;
-      o.corps.r += kf(t, [[0, 0], [a0, 12], [a1, -18, "in3"], [1.15, 0, "elas"]]);
-      const sy = kf(t, [[0, 1], [a0, .86], [a1 - .04, 1.12, "in"], [a1 + .03, .86, "out"], [1.05, 1, "elas"]]);
-      o.racine.sy *= sy; o.racine.sx *= 1 / Math.pow(sy, .7);
-      o.tige.r += kf(t - .05, [[0, 0], [a0, -14], [a1, 22, "in3"], [1.2, 0, "elas"]]);
-      if (t > .1 && t < .95) o.expr = "att";
-      if (t > a1 && t < a1 + .2) { const k = 1 - (t - a1) / .2; o.secx += sin(t * 140) * 8 * k; o.secy += cos(t * 170) * 5 * k; }
+      // elle recule, s'accroupit, se gonfle, puis fonce tête la première (vers la gauche) et s'écrase sur la plante
+      const a0 = .32, a1 = .44;
+      const dx = kf(t, [[0, 0], [a0, 38, "back"], [a1 - .02, -70, "in3"], [a1 + .06, -58, "out"], [1.1, 0, "elas"]]); o.bassin.x += dx;
+      o.bassin.y += kf(t, [[0, 0], [a0, 18, "out"], [a1 - .03, -40, "in"], [a1 + .05, 8, "out"], [1, 0]]);
+      o.pied_g.y = -o.bassin.y; o.pied_d.y = -o.bassin.y; o.pied_g.x -= dx * .55; o.pied_d.x -= dx * .55;
+      // la botte arrière se lève pendant la ruée
+      const ru = kf(t, [[0, 0], [a0, 0], [a1, 1, "out"], [.7, 0, "io"]]);
+      o.pied_d.y -= ru * 34; o.pied_d.r -= ru * 30; o.pied_g.r += ru * 10;
+      o.corps.r += kf(t, [[0, 0], [a0, 16, "back"], [a1, -22, "in3"], [1.15, 0, "elas"]]);
+      // gelée : écrasée à l'élan, étirée vers l'avant, aplatie à l'impact, puis elle tremblote
+      const sx = kf(t, [[0, 1], [a0, 1.2, "out"], [a1 - .04, .86, "in"], [a1 + .02, 1.24, "out"], [1.05, 1, "elas"]]) + ressort(t, a1 + .02, .05, 40, 9);
+      const sy = kf(t, [[0, 1], [a0, .8, "out"], [a1 - .04, 1.16, "in"], [a1 + .02, .82, "out"], [1.05, 1, "elas"]]) - ressort(t, a1 + .02, .05, 40, 9);
+      o.corps.sx *= sx; o.corps.sy *= sy;
+      o.tige.r += kf(t - .05, [[0, 0], [a0, -20], [a1, 30, "in3"], [1.2, 0, "elas"]]);
+      if (t > .08 && t < .95) o.expr = "att";
+      if (t > a1 && t < a1 + .22) { const k = 1 - (t - a1) / .22; o.secx += sin(t * 140) * 10 * k; o.secy += cos(t * 170) * 6 * k; }
     },
     frappe(st) {
       poufsFrappe(st, .8);
-      for (const i of [0, 1]) eclat(st, "pourrifruits", i ? "jus2" : "jus1", st.cx - st.haut * .42, st.bas - st.haut * .42, st.haut * (.1 + i * .05), -st.haut * rnd(.5, 1), -st.haut * rnd(.6, 1.1), { max: rnd(.5, .7) });
+      const H = st.haut;
+      for (const i of [0, 1, 2]) eclat(st, "pourrifruits", i === 1 ? "jus1" : "jus2", st.cx - H * .42, st.bas - H * .42, H * (i === 1 ? .12 : .06), -H * rnd(.4, 1), -H * rnd(.6, 1.2), { max: rnd(.5, .7) });
     },
     coup(o, u) {
-      o.corps.r += ressort(u, 0, 14, 18, 5);
-      o.tige.r += ressort(u, .03, -26, 14, 4);
+      // la gelée s'enfonce et rebondit, la tige fouette
+      const j = ressort(u, 0, .16, 30, 7);
+      o.corps.sx *= 1 + j; o.corps.sy *= 1 - j * .9;
+      o.corps.r += ressort(u, 0, 16, 18, 5);
+      o.tige.r += ressort(u, .03, -34, 16, 4);
+      o.pied_g.r += ressort(u, 0, -8, 22, 7); o.pied_d.r += ressort(u, 0, 8, 22, 7);
     },
     agonie(o, u, T) {
-      // elle gonfle avant d'éclater
-      const k = u / T, g = E.out(Math.min(1, k * 1.6));
-      o.corps.sx *= 1 + .2 * g; o.corps.sy *= 1 + .12 * g;
-      o.flash = Math.max(o.flash, .2 + .7 * k); o.expr = "aie"; o.secx += sin(u * 160) * 7;
+      // elle gonfle de plus en plus, tremble, la tige se dresse, puis… SPLAT
+      const k = u / T, g = E.in(k);
+      const pr = k < .25 ? kf(k, [[0, 1], [.25, .86, "out"]]) : 1;
+      o.corps.sx *= pr * (1 + .24 * g) * (1 + sin(u * 70) * .03 * k); o.corps.sy *= (k < .25 ? 1 / pr : 1) * (1 + .16 * g);
+      o.tige.r += sin(u * 90) * 10 * k - 6;
+      o.pied_g.r -= 10 * k; o.pied_d.r += 10 * k;
+      o.flash = Math.max(o.flash, .08 + .3 * g); o.expr = "aie";
+      o.secx += sin(u * 160) * (3 + 9 * k); o.secy += cos(u * 130) * 4 * k;
+    },
+    casse(st, R2, mx, my) {
+      const H = st.haut, e = st.ech;
+      // le corps tombe et s'aplatit sur place, s'étale, tremblote, puis s'efface
+      const splat = ({ at: "pourrifruits", img: "corps_aie", x: st.cx, y: st.bas, h0: 100 * e, s: 422 * e * 1.14, vie: 0, max: 1.7, l: st.l, a: 1, plat: 1, blanc: .14,
+        dessin(ctx, B, p, A2, r) {
+          const v = p.vie, T = p.max;
+          const ky = kf(v, [[0, 1.1], [.07, .32, "in"], [.18, .5, "out"], [.32, .38, "io"], [T, .32]]) + ressort(v, .32, .03, 30, 6);
+          const kx = kf(v, [[0, 1], [.07, 1.7, "out"], [.18, 1.4, "io"], [.32, 1.55, "io"], [T, 1.62]]);
+          const al = v > T - .55 ? Math.max(0, (T - v) / .55) : 1;
+          if (al <= .01) return;
+          const yb = p.y - kf(v, [[0, p.h0], [.07, 0, "in"]]);
+          const h = p.s * ky, w = p.s * r[2] / r[3] * kx;
+          ctx.setTransform(B.a, B.b, B.c, B.d, B.a * p.x + B.c * yb + B.e, B.b * p.x + B.d * yb + B.f);
+          ctx.globalAlpha = al;
+          ctx.drawImage(A2.img, r[0], r[1], r[2], r[3], -w / 2, -h * .96, w, h);
+          if (v < p.blanc && sil(A2, "blanc")) { ctx.globalAlpha = .7 * (1 - v / p.blanc); ctx.drawImage(A2.blanc, r[0], r[1], r[2], r[3], -w / 2, -h * .96, w, h); }
+        } });
+      if (FX.length < 260) FX.unshift(splat);   // en tête de liste = dessinée par-dessus les nuages
+      // gerbe de jus tout autour
+      for (let i = 0; i < 7; i++) {
+        const d = (i / 6) * 2 - 1;
+        eclat(st, "pourrifruits", i % 3 === 0 ? "jus3" : i % 2 ? "jus2" : "jus1", st.cx + d * H * .12, st.bas - H * .12, H * (i % 2 ? .06 : .1) * rnd(.8, 1.2), (d * 1.3 + rnd(-.2, .2)) * H, -rnd(.7, 1.4) * H, { max: rnd(.6, .9) });
+      }
     },
   });
 })();
