@@ -19,34 +19,34 @@ window.Niveaux = (function () {
       saison: [C(["eclaireurs"], 4), C(["maraudeurs"], 6.5), C(["compost", "baveux"], 10), C(["ruee", "bords", "nuee"], 14),
         C(["drapeau"], 19, { assauts: 2, drapeau: true }), C(["assaut"], 26, { assauts: 2, plus: [["tondeurs", 1]] })] },
     { id: "verger", ic: "🍎", nom: "Le verger", neuf: "Le Grand Limaçon arrive pour la première fois !",
-      dv: 1, pv: 1, deb: 1, nectar: 250, rec: [2, 4, 6], out: { 0: "essaim", 2: "brouette", 5: "arrosoir" }, elite: [6, 0.08],
+      dv: 2, pv: 1, deb: 1, nectar: 250, rec: [2, 4, 6], out: { 0: "essaim", 2: "brouette", 5: "arrosoir" }, elite: [6, 0.08],
       saison: [C(["maraudeurs"], 6), C(["compost", "baveux"], 9), C(["ruee", "nuee"], 13), C(["drapeau"], 18, { assauts: 2, drapeau: true }),
         C(["costauds", "ruee2"], 24), C(["assaut"], 30, { assauts: 2 }), C(["bossMeute", "bossGarde"], 22, { boss: true })] },
     { id: "mare", ic: "🐸", nom: "La mare", neuf: "Champitoux et Tuyaux-serpents : ils endorment et arrosent vos plantes.",
-      dv: 2, pv: 1, deb: 2, nectar: 275, rec: [2, 4, 6], out: { 0: "essaim", 2: "brouette", 4: "arrosoir" }, elite: [5, 0.08],
+      dv: 3.5, pv: 1, deb: 2, nectar: 275, rec: [2, 4, 6], out: { 0: "essaim", 2: "brouette", 4: "arrosoir" }, elite: [5, 0.08],
       saison: [C(["maraudeurs", "compost"], 7), C(["spores"], 10), C(["arroseurs"], 14), C(["drapeau"], 19, { assauts: 2, drapeau: true, plus: [["champitoux", 1], ["tuyaux", 1]] }),
         C(["spores", "arroseurs"], 26, { plus: [["tondeurs", 1]] }), C(["assaut"], 31, { assauts: 2 }), C(["bossFoule"], 24, { boss: true })] },
     { id: "sous-bois", ic: "🌙", nom: "Le sous-bois", neuf: "La nuit : le ciel ne donne que la moitié du nectar. Les tournesols comptent !",
-      dv: 3, pv: 1, deb: 3, nectar: 300, nuit: true, rec: [2, 4, 6], out: { 0: "essaim", 2: "brouette", 4: "arrosoir" }, elite: [5, 0.09],
+      dv: 4.5, pv: 1, deb: 3, nectar: 300, nuit: true, rec: [2, 4, 6], out: { 0: "essaim", 2: "brouette", 4: "arrosoir" }, elite: [5, 0.09],
       saison: [C(["maraudeurs", "baveux"], 8), C(["ronces"], 11), C(["costauds"], 15), C(["drapeau"], 20, { assauts: 2, drapeau: true, plus: [["ronceurs", 1]] }),
         C(["ronces", "spores"], 27, { plus: [["epouvantards", 1]] }), C(["costauds", "bords2"], 32, { assauts: 2 }), C(["bossGarde"], 26, { boss: true })] },
     { id: "decharge", ic: "🛢️", nom: "La décharge", neuf: "Des rochers bloquent des cases : il faut repenser le jardin.",
-      dv: 4, pv: 1, deb: 3, nectar: 300, rochers: 6, rec: [2, 4, 6], out: { 0: "essaim", 1: "brouette", 3: "arrosoir" }, elite: [4, 0.09],
-      saison: [C(["maraudeurs", "nuee"], 8), C(["arroseurs"], 12), C(["ruee", "bords"], 16), C(["drapeau"], 21, { assauts: 2, drapeau: true, plus: [["tuyaux", 1]] }),
+      dv: 5.5, pv: 1, deb: 3, nectar: 300, rochers: 6, rec: [2, 4, 6], out: { 0: "essaim", 1: "brouette", 3: "arrosoir" }, elite: [4, 0.09],
+      saison: [C(["maraudeurs", "nuee"], 6), C(["arroseurs"], 11), C(["ruee", "bords"], 16), C(["drapeau"], 21, { assauts: 2, drapeau: true, plus: [["tuyaux", 1]] }),
         C(["ruee2", "arroseurs"], 27), C(["costauds", "bords2"], 32, { plus: [["tondeurs", 1]] }), C(["assaut"], 36, { assauts: 2 }), C(["bossMeute"], 28, { boss: true })] },
     { id: "tempete", ic: "⛈️", nom: "La tempête", neuf: "Le vent pousse les monstres : plus rapides, et des 👑 élites très tôt.",
       dv: 5, pv: 1, deb: 4, nectar: 325, vent: 1.18, rec: [2, 4, 6], out: { 0: "essaim", 1: "brouette", 3: "arrosoir" }, elite: [2, 0.07],
-      saison: [C(["ruee"], 9), C(["nuee", "bords"], 13), C(["spores", "ronces"], 17), C(["drapeau"], 22, { assauts: 2, drapeau: true, plus: [["tondeurs", 1]] }),
+      saison: [C(["ruee"], 6), C(["nuee", "bords"], 13), C(["spores", "ronces"], 17), C(["drapeau"], 22, { assauts: 2, drapeau: true, plus: [["tondeurs", 1]] }),
         C(["ruee2"], 28), C(["arroseurs", "bords2"], 33, { plus: [["epouvantards", 1]] }), C(["assaut"], 37, { assauts: 2 }), C(["bossMeute", "bossFoule"], 30, { boss: true })] },
     { id: "nid", ic: "🐌", nom: "Le grand nid", neuf: "DEUX Grands Limaçons à la dernière vague. Bon courage.",
       dv: 6, pv: 1, deb: 4, nectar: 350, rec: [2, 4, 6], out: { 0: "essaim", 1: "brouette", 3: "arrosoir" }, elite: [3, 0.08],
-      saison: [C(["maraudeurs", "baveux"], 10), C(["costauds"], 14), C(["spores", "arroseurs"], 18), C(["drapeau"], 23, { assauts: 2, drapeau: true, plus: [["limacons", 1]] }),
+      saison: [C(["maraudeurs", "baveux"], 7), C(["costauds"], 14), C(["spores", "arroseurs"], 18), C(["drapeau"], 23, { assauts: 2, drapeau: true, plus: [["limacons", 1]] }),
         C(["ronces", "ruee2"], 29), C(["costauds", "bords2"], 34, { plus: [["epouvantards", 1]] }), C(["assaut"], 38, { assauts: 2 }), C(["bossGarde", "bossFoule"], 30, { boss: 2 })] },
     { id: "rempart", ic: "🏰", nom: "Le dernier rempart", neuf: "Tout à la fois : rochers, nuit, vent, élites et deux boss. Le vrai défi.",
-      dv: 6, pv: 1.1, deb: 5, nectar: 400, rochers: 4, nuit: true, vent: 1.1, rec: [2, 4, 6, 8], out: { 0: "essaim", 1: "brouette", 2: "arrosoir" }, elite: [2, 0.07],
-      saison: [C(["maraudeurs", "nuee"], 10), C(["ruee", "bords"], 14), C(["spores", "ronces", "arroseurs"], 18), C(["costauds", "ruee2"], 23),
+      dv: 6, pv: 1.1, deb: 5, nectar: 400, rochers: 4, nuit: true, vent: 1.1, rec: [2, 4, 6, 7], out: { 0: "essaim", 1: "brouette", 2: "arrosoir" }, elite: [2, 0.07],
+      saison: [C(["maraudeurs", "nuee"], 7), C(["ruee", "bords"], 12), C(["spores", "ronces", "arroseurs"], 18), C(["costauds", "ruee2"], 23),
         C(["drapeau"], 28, { assauts: 2, drapeau: true, plus: [["epouvantards", 1]] }), C(["spores", "ronces", "arroseurs"], 33, { plus: [["tondeurs", 1]] }),
-        C(["costauds", "bords2"], 37, { plus: [["epouvantards", 1]] }), C(["assaut"], 41, { assauts: 2 }), C(["spores", "arroseurs", "nuee"], 44, { assauts: 2, plus: [["limacons", 1]] }),
+        C(["costauds", "bords2"], 37, { plus: [["epouvantards", 1]] }), C(["assaut", "spores", "arroseurs"], 44, { assauts: 2, plus: [["limacons", 1]] }),
         C(["bossGarde", "bossMeute", "bossFoule"], 32, { boss: 2 })] },
   ];
   const PAR_ID = Object.fromEntries(LISTE.map((n, i) => [n.id, Object.assign(n, { i })]));
@@ -95,7 +95,11 @@ window.Niveaux = (function () {
   };
   // vie des monstres : chaque jardin part de plus haut
   const _pvMonstre = pvMonstre;
-  pvMonstre = function (k) { const n = courant; return Math.round(_pvMonstre(k) * n.pv * Math.pow(1.18, n.dv)); };
+  // la difficulté du jardin monte AU FIL de la partie : début doux (on a le temps de s'installer), fin très dure
+  pvMonstre = function (k) {
+    const n = courant, f = NB_VAGUES > 1 && S ? Math.min(1, (S.v - 1) / (NB_VAGUES - 1)) : 1;
+    return Math.round(_pvMonstre(k) * Math.pow(n.pv, f) * Math.pow(1.18, n.dv * f));
+  };
   // nuit : le ciel donne moitié moins de nectar
   const _gagner = gagnerNectarTemps;
   gagnerNectarTemps = function (dt) { _gagner(S && S.nv && courant.nuit ? dt * 0.5 : dt); };
@@ -124,6 +128,39 @@ window.Niveaux = (function () {
     if (e && e.nv && e.nv.res && e.nv.res.e) noter(e.nv.id, e.nv.res.e);   // l'invité garde aussi ses étoiles
   };
 
+  // ---------------------------------------------------------------- rochers : dessinés au sol (ce sont des racines qui ne partent jamais)
+  function dessinerRocher(ctx, x, y, cel, graine) {
+    const R = (i) => { const s = Math.sin(graine * 12.9898 + i * 78.233) * 43758.5453; return s - Math.floor(s); };
+    const w = cel * 0.4, h = cel * 0.3, cy = y - h * 0.55;
+    ctx.save();
+    ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.beginPath(); ctx.ellipse(x, y - cel * 0.04, w * 1.05, h * 0.32, 0, 0, 7); ctx.fill();
+    ctx.beginPath();
+    const n = 9;
+    for (let i = 0; i <= n; i++) {
+      const a = Math.PI + (i / n) * Math.PI, k = 0.82 + R(i) * 0.25;
+      const px_ = x + Math.cos(a) * w * k, py_ = cy + Math.sin(a) * h * k * 1.15;
+      i ? ctx.lineTo(px_, py_) : ctx.moveTo(px_, py_);
+    }
+    ctx.quadraticCurveTo(x + w * 0.5, y - cel * 0.02, x, y - cel * 0.03);
+    ctx.quadraticCurveTo(x - w * 0.5, y - cel * 0.02, x - w * 0.86, cy);
+    const g = ctx.createRadialGradient(x - w * 0.35, cy - h * 0.5, cel * 0.03, x, cy, w * 1.1);
+    g.addColorStop(0, "#c9c2b2"); g.addColorStop(0.55, "#8e877a"); g.addColorStop(1, "#57524a");
+    ctx.fillStyle = g; ctx.fill();
+    ctx.lineWidth = Math.max(2, cel * 0.03); ctx.strokeStyle = "#3a352e"; ctx.stroke();
+    ctx.strokeStyle = "rgba(50,45,38,.7)"; ctx.lineWidth = Math.max(1.5, cel * 0.018);
+    ctx.beginPath(); ctx.moveTo(x + w * (0.1 + R(20) * 0.2), cy - h * 0.7); ctx.lineTo(x + w * 0.05, cy - h * 0.2); ctx.lineTo(x + w * 0.3, cy + h * 0.1); ctx.stroke();
+    ctx.fillStyle = "rgba(120,170,70,.85)";   // un peu de mousse
+    ctx.beginPath(); ctx.ellipse(x - w * 0.35, cy - h * 0.55, w * 0.22, h * 0.14, -0.3, 0, 7); ctx.fill();
+    ctx.restore();
+  }
+  if (window.Eco) {
+    const _dess = Eco.dessiner;
+    Eco.dessiner = function (ctx, vue_, V_, carte_, px, py, CEL, t, couche) {
+      if (couche === "sol") try { (vue_.R || []).forEach(r => { if (r.t > 1e5) dessinerRocher(ctx, px(r.c + 0.5), py(r.l) + CEL * 0.9, CEL, r.c * 7 + r.l * 13 + 1); }); } catch (e) {}
+      return _dess.apply(this, arguments);
+    };
+  }
+
   // ---------------------------------------------------------------- écran : bouton du jardin (menu) et carte des jardins
   const st = document.createElement("style");
   st.textContent = `
@@ -145,13 +182,19 @@ window.Niveaux = (function () {
 .nvCarte.ferme .ic::after { content: "🔒"; font-size: 18px; position: absolute; top: 6px; right: 8px; }
 #nvCarte .fermer { background: none; border: 0; color: #fdf3e2; font: inherit; font-weight: 800; text-decoration: underline; cursor: pointer; }
 #nvFin { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-#nvFin .et { font-size: 34px; color: #ffd54a; letter-spacing: 4px; text-shadow: 0 2px 0 rgba(60,40,0,.85); }
+#nvFin .ligne { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center; }
+#nvFin .et { font-size: 28px; line-height: 1; color: #ffd54a; letter-spacing: 3px; text-shadow: 0 2px 0 rgba(60,40,0,.85); }
+#ecranFin .gros.nvMini { min-width: 0 !important; width: 56px; padding: 0 !important; font-size: 26px; }
+#scene #ecranFin.nv-suite #btRejouer { font-size: 16px; padding: 10px 16px; min-width: 0; animation: none; }
+#scene #ecranFin.nv-suite .finBoutons { gap: 10px; }
+#scene #ecranFin.nv-suite .finBoutons .gros { min-width: 0; }
+#ecranFin #btNvSuivant { font-size: 20px; padding: 10px 22px; animation: uiBat 1.5s ease-in-out 1.2s infinite; }
 #nvFin .et i { font-style: normal; color: rgba(255,255,255,.25); }
 #nvFin .neuf { font-weight: 900; color: #b8ff8a; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
 #nvFin .attente { font-weight: 700; color: #fdf3e2; opacity: .85; font-size: 13px; }
 .nvBoutonsFin { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 .nvBoutonsFin .gros { min-height: 52px; }
-.nvBoutonsFin .gros.carte { background: linear-gradient(#8a6a3c, #5e4524); box-shadow: 0 4px 0 #3b2a14; }
+#ecranFin .gros.carte { background: linear-gradient(#8a6a3c, #5e4524); box-shadow: 0 4px 0 #3b2a14; }
 @media (max-height: 430px) { #nvCarte .grille { grid-template-columns: repeat(4, minmax(110px, 160px)); gap: 7px; } .nvCarte .ic { font-size: 26px; } .nvCarte small { display: none; } }`;
   document.head.appendChild(st);
   const et = (n) => "★".repeat(n) + "☆".repeat(3 - n);
@@ -215,16 +258,27 @@ window.Niveaux = (function () {
     const stats = document.getElementById("finStats");
     if (stats && b.parentNode !== fin) stats.after(b);
     const suivant = LISTE[n.i + 1];
-    let h = gagne ? `<div class="et">${"★".repeat(r.e)}<i>${"★".repeat(3 - r.e)}</i></div>` : "";
-    if (r.debloque && PAR_ID[r.debloque]) h += `<div class="neuf">Nouveau jardin débloqué : ${PAR_ID[r.debloque].ic} ${PAR_ID[r.debloque].nom} !</div>`;
-    else if (gagne && r.mieux && r.avant) h += `<div class="neuf">Nouveau record d'étoiles !</div>`;
+    // une seule ligne : étoiles + jardin débloqué (l'écran de fin est déjà bien rempli)
+    let h = `<div class="ligne">` + (gagne ? `<span class="et">${"★".repeat(r.e)}<i>${"★".repeat(3 - r.e)}</i></span>` : "");
+    if (r.debloque && PAR_ID[r.debloque]) h += `<span class="neuf">Nouveau jardin : ${PAR_ID[r.debloque].ic} ${PAR_ID[r.debloque].nom} !</span>`;
+    else if (gagne && r.mieux && r.avant) h += `<span class="neuf">Nouveau record d'étoiles !</span>`;
+    h += `</div>`;
     if (mode === "invite") h += `<div class="attente">Ton ou ta partenaire choisit la suite.</div>`;
-    else {
-      h += `<div class="nvBoutonsFin">`;
-      if (gagne && suivant && ouvert(suivant.i)) h += `<button class="gros vert" id="btNvSuivant">${suivant.ic} Jardin suivant</button>`;
-      h += `<button class="gros carte" id="btNvCarte">🗺️ Les jardins</button></div>`;
-    }
     b.innerHTML = h;
+    // les boutons vont dans la rangée de boutons de la fin (celle de la serre) : Jardin suivant, Rejouer, carte, serre
+    fin.querySelectorAll("#btNvSuivant, #btNvCarte").forEach(x => x.remove());
+    const rj0 = document.getElementById("btRejouer"), rang = (rj0 && rj0.parentNode !== fin) ? rj0.parentNode : null;
+    let rangNv = rang;
+    if (!rangNv) { rangNv = document.createElement("div"); rangNv.className = "nvBoutonsFin"; b.appendChild(rangNv); }
+    fin.classList.remove("nv-suite");
+    if (mode !== "invite") {
+      if (gagne && suivant && ouvert(suivant.i)) {
+        const bs = document.createElement("button"); bs.className = "gros vert"; bs.id = "btNvSuivant"; bs.textContent = suivant.ic + " Jardin suivant";
+        rangNv.insertBefore(bs, rangNv.firstChild); fin.classList.add("nv-suite");
+      }
+      const bc = document.createElement("button"); bc.className = "gros carte nvMini"; bc.id = "btNvCarte"; bc.title = "Les jardins"; bc.textContent = "🗺️";
+      if (rj0 && rj0.parentNode === rangNv) rj0.after(bc); else rangNv.appendChild(bc);
+    }
     const bs = document.getElementById("btNvSuivant");
     if (bs) bs.onclick = () => { if (choisir(suivant.id)) rejouer(); };
     const bc = document.getElementById("btNvCarte");

@@ -6,7 +6,7 @@
 //  - nouvelle publication = nouveau sw.js : le téléphone l'installe tout seul, appli.js recharge hors partie.
 // Version servie par le PC (jardin.py, VERSION « dev ») : réseau d'abord, comme avant.
 "use strict";
-const VERSION = "2026.1206-659b497664";
+const VERSION = "2026.1206-a3e0fcd053";
 const CODE = "jardin-code-" + VERSION, MEDIAS = "jardin-medias";
 const SOCLE = ["hors-ligne.html", "appli/icone-192.png", "appli/icone-512.png", "img/titre.jpg"];
 let LISTE = null;   // { version, fichiers: { "chemin": "empreinte" } }

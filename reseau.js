@@ -4,6 +4,9 @@
 //  - « serveur » : le petit serveur jardin.py du PC (SSE puis long-polling), gardé pour le jeu servi par le PC.
 // Choix : ?reseau=relais|serveur, sinon relais sur github.io, sinon le serveur s'il répond, sinon relais.
 // Erreurs réseau : toujours un message clair en français (jamais « Failed to fetch »), et plusieurs essais avant d'abandonner.
+// Le couple (salon + rôle + clé) est gardé dans localStorage « jardin-couple » : à chaque ouverture, reprendreCouple()
+// rebranche les deux téléphones sur LEUR salon, sans code. Les messages { t: "serre" } (serre partagée, accueil)
+// vont aux écouteurs (Reseau.ecouter), jamais au jeu.
 "use strict";
 
 const Reseau = (() => {
@@ -12,7 +15,8 @@ const Reseau = (() => {
   const MSG_RESEAU = "Pas de connexion pour jouer à deux. Vérifie le wifi ou la 4G.";
   let salon = null, role = null, cle = null;
   let surMessage = () => {}, surEtatCnx = () => {};
-  let mode = null, dernierMsg = 0, ferme = false;
+  let mode = null, dernierMsg = 0, ferme = false, autreId = null;
+  const ecouteurs = [];
   const attendre = (ms) => new Promise(r => setTimeout(r, ms));
 
   function erreurClaire(e) {
@@ -24,9 +28,27 @@ const Reseau = (() => {
   function recu(msgs) {
     dernierMsg = Date.now();
     surEtatCnx(true);
-    for (const m of msgs) { try { surMessage(m); } catch (e) { console.error(e); } }
+    for (const m of msgs) {
+      try {
+        if (m && m.t === "serre") { for (const f of ecouteurs) { try { f(m); } catch (e) { console.error(e); } } }
+        else surMessage(m);
+      } catch (e) { console.error(e); }
+    }
   }
-  function memoriser(plus) { try { sessionStorage.setItem("jardin-salon", JSON.stringify(Object.assign({ salon, role, cle, mode }, plus || {}))); } catch (e) {} }
+  function memoriser(plus) {
+    if (plus && plus.autre) autreId = plus.autre;
+    try { sessionStorage.setItem("jardin-salon", JSON.stringify(Object.assign({ salon, role, cle, mode }, plus || {}))); } catch (e) {}
+    garderCouple();
+  }
+  // le couple de téléphones, gardé pour toujours (mode relais seulement : le salon du PC disparaît quand il s'éteint)
+  function garderCouple() {
+    if (mode !== "relais" || !salon || !role || !cle) return;
+    const autre = autreId || (RL.s && RL.s.autre) || null, avant = lireCouple();
+    // un salon créé par erreur (personne n'est venu) ne remplace jamais le vrai couple déjà gardé
+    if (avant && avant.salon !== salon && role === "a" && !autre) return;
+    try { localStorage.setItem("jardin-couple", JSON.stringify({ salon, role, cle, autre, quand: Date.now() })); } catch (e) {}
+  }
+  function lireCouple() { try { const c = JSON.parse(localStorage.getItem("jardin-couple") || "null"); return c && c.salon && c.role && c.cle ? c : null; } catch (e) { return null; } }
   function lireMemoire() { try { return JSON.parse(sessionStorage.getItem("jardin-salon") || "null"); } catch (e) { return null; } }
 
   // ------------------------------------------------------------------ choix du mode
@@ -156,6 +178,29 @@ const Reseau = (() => {
   // ------------------------------------------------------------------ interface pour le jeu
   return {
     get role() { return role; }, get salon() { return salon; }, get mode() { return mode; },
+    // ---- serre partagée et couple mémorisé
+    ecouter(f) { if (typeof f === "function" && !ecouteurs.includes(f)) ecouteurs.push(f); },
+    enLigne() {
+      if (ferme || !salon) return false;
+      if (mode === "relais") return !!(RL.s && RL.s.connecte());
+      return !!SV.es || SV.enPoll;
+    },
+    couple: lireCouple,
+    oublierCouple() { try { localStorage.removeItem("jardin-couple"); } catch (e) {} },
+    garderSession() { memoriser(); },
+    // rebranche ce téléphone sur son salon à deux mémorisé, sans attendre (les relais se reconnectent seuls, même après une coupure)
+    reprendreCouple() {
+      if (salon && !ferme) return true;
+      const c = lireCouple(); if (!c) return false;
+      ferme = false; mode = "relais"; salon = c.salon; role = c.role; cle = c.cle; autreId = c.autre || null;
+      if (RL.s) { RL.s.fermer(); RL.s = null; }
+      clearInterval(RL.presence); clearInterval(RL.bonjour);
+      const s = Relais.Salon(salon, role, cle, (msgs) => { if (role === "b") RL.recuAutre = true; recu(msgs); }, (ok) => surEtatCnx(ok),
+        { autre: autreId, surAutre: (x) => { autreId = x; garderCouple(); } });
+      RL.s = s;
+      s.demarrer().then(() => { s.presence(); RL.presence = setInterval(() => s.presence(), 45000); }).catch(() => {});
+      return true;
+    },
     base,
     sur(fMsg, fCnx) { surMessage = fMsg; surEtatCnx = fCnx || (() => {}); },
     async creer() {

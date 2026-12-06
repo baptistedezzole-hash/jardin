@@ -1,7 +1,6 @@
 // Jardin à deux — la serre commune : progression partagée par le couple, entre les parties.
-// État sur le serveur (api/serre, fichier serre.json) ; catalogue dans serre-catalogue.json.
+// État gardé dans le téléphone et partagé à deux par les relais (serre-local.js, sans PC) ; catalogue dans serre-catalogue.json.
 // Branchements dans jeu.js : nouvelleSim -> Serre.depart(sim) ; finir -> Serre.gagner(S) ; majFin -> Serre.majFin(V).
-// Serveur ancien (sans api/serre) : tout reste caché, le jeu marche comme avant.
 "use strict";
 (function () {
   const BASE = location.pathname.replace(/[^/]*$/, "");
@@ -48,13 +47,17 @@
     return Math.min(60, n);
   }
 
+  // la serre vit dans le téléphone (serre-local.js) : mêmes réponses que l'ancien serveur, sans réseau ni PC
   async function api(chemin, corps) {
-    const r = await fetch(BASE + "api/serre" + chemin, corps ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) } : { cache: "no-store" });
-    let j = {}; try { j = await r.json(); } catch (e) {}
-    if (j && j.etat) recu(j.etat);
-    else if (r.ok && !corps && j && typeof j.graines === "number") recu(j);   // GET : l'état lui-même
-    if (!r.ok) { const er = new Error(j.erreur || "Erreur " + r.status); er.code = r.status; throw er; }
-    return j;
+    try {
+      const j = await SerreLocal.requete(chemin, corps);
+      if (j && j.etat) recu(j.etat);
+      else if (!corps && j && typeof j.graines === "number") recu(j);   // lecture : l'état lui-même
+      return j;
+    } catch (e) {
+      if (e && e.etat) recu(e.etat);
+      throw e;
+    }
   }
   function recu(e) {
     if (!e || typeof e !== "object") return;
@@ -72,6 +75,8 @@
     try { Z.cat = await (await fetch("serre-catalogue.json", { cache: "no-store" })).json(); } catch (e) { Z.cat = null; }
     if (!Z.cat) return;
     try { const v = JSON.parse(localStorage.getItem(CLE_ETAT) || "null"); if (v && !Z.e) Z.e = v; } catch (e) {}
+    SerreLocal.catalogue(Z.cat);
+    SerreLocal.ecouter(recu);   // fusion venue de l'autre téléphone, récompense, etc.
     await rafraichir();
     stades().forEach((s, i) => { const im = new Image(); im.onload = () => { IMGS[i] = im; }; im.src = "img/serre/stade-" + i + ".png"; });
   }

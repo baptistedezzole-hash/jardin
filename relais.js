@@ -129,7 +129,8 @@
   function Salon(code, role, moi, surMessages, surCnx, opts) {
     opts = opts || {};
     const S = { code, role, moi, autre: opts.autre || null, conns: [], prep: null, presenceA: null,
-      presenceB: null, vus: new Map(), seq: 0, file: [], prevu: false, chaine: Promise.resolve(), recus: Promise.resolve(), ferme: false, cnx: false };
+      presenceB: null, vus: new Map(), seq: Date.now(),   // seq : numéro de départ unique par page (le même téléphone revient avec la même identité)
+      file: [], prevu: false, chaine: Promise.resolve(), recus: Promise.resolve(), ferme: false, cnx: false };
     const autreRole = role === "a" ? "b" : "a";
     function majCnx() { const ok = S.conns.some(c => c.ok); if (ok !== S.cnx) { S.cnx = ok; surCnx(ok); } }
     function recu(sujet, octets, retenu) {

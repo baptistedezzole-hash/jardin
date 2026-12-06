@@ -218,11 +218,10 @@ function essaim(f, dt, vue) {
   const kr = pop(t / 0.35), fin = Math.min(1, (f.dur - 0.6 - t) / 0.5);
   if (fin > 0) {
     const tremble = t > 0.3 && t < 1.6 ? Math.sin(t * 60) * 0.06 : 0;
-    const w = CEL * 1.5 * kr;
+    const w = CEL * 1.7 * kr;
     if (w > 1 && IMG.essaim) {
       ctx.save(); ctx.globalAlpha = Math.max(0, fin); ctx.translate(r.x, r.y); ctx.rotate(tremble);
-      const im = IMG.essaim, sw = im.width * 0.66, sh = im.height * 0.62;      // seulement la ruche de l'image
-      ctx.drawImage(im, 0, 0, sw, sh, -w / 2, -w * sh / sw / 2, w, w * sh / sw); ctx.restore();
+      ctx.drawImage(IMG.essaim, -w / 2, -w / 2, w, w); ctx.restore();      // l'image entière (ruche + essaim) : jamais coupée
     }
   }
   const pos = new Map((vue.M || []).map(m => [m.id, m]));
