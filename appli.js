@@ -20,15 +20,34 @@
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
     try {
       // nouvelle version du service worker qui prend la main : on recharge une fois (seulement hors partie) pour jouer les fichiers neufs
+      // Mise à jour toute seule : on demande la dernière version au lancement, au retour au premier plan et toutes les 10 min.
+      // Une partie en cours n'est jamais coupée : le rechargement attend le retour à la serre (la serre est gardée dans le téléphone).
       const avait = !!navigator.serviceWorker.controller;
-      let recharge = false;
+      let recharge = false, aRecharger = false;
+      const calme = () => {
+        const j = window.__jardin, a = window.__accueil;
+        if (j && j.mode) return false;                        // partie en cours
+        if (a && a.inv) return false;                         // invitation à deux en cours
+        const f = document.querySelector("#nvCarte:not(.cache), #jaPause"); if (f) return false;
+        return true;
+      };
+      const rechargerSiCalme = () => { if (!aRecharger || recharge || !calme()) return; recharge = true; location.reload(); };
       navigator.serviceWorker.addEventListener("controllerchange", () => {
         if (!avait || recharge) return;
-        const j = window.__jardin;
-        if (j && j.mode) return;   // partie en cours : jamais coupée
-        recharge = true; location.reload();
+        aRecharger = true; rechargerSiCalme();
       });
-      navigator.serviceWorker.register("sw.js").then((r) => { try { r.update(); } catch (e) {} }).catch(() => {});
+      setInterval(rechargerSiCalme, 1500);
+      let reg = null, derniere = 0;
+      const verifier = () => {
+        if (!reg || Date.now() - derniere < 60000 || navigator.onLine === false) return;
+        derniere = Date.now();
+        try { reg.update().catch(() => {}); } catch (e) {}
+      };
+      navigator.serviceWorker.register("sw.js").then((r) => { reg = r; verifier(); }).catch(() => {});
+      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { derniere = Math.min(derniere, Date.now() - 50000); verifier(); } });
+      addEventListener("pageshow", verifier);
+      addEventListener("online", verifier);
+      setInterval(verifier, 10 * 60000);
       // images et sons gardés en fond pour le solo sans réseau (le service worker reprend là où il en était)
       navigator.serviceWorker.ready.then((r) => setTimeout(() => { try { r.active && r.active.postMessage("remplir"); } catch (e) {} }, 4000)).catch(() => {});
     } catch (e) {}

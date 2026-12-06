@@ -726,13 +726,25 @@
       if (Z.ouvert && de !== n) { const p = g.parentNode; p.classList.remove(n > de ? "gagne" : "paye"); void p.offsetWidth; p.classList.add(n > de ? "gagne" : "paye"); }
     }
   }
+  // petits dessins (SVG, même trait brun que objets-fx.js) : jamais d'emoji dans le jeu
+  const T_D = "#3a2410";
+  const DES = {
+    relance: `<svg viewBox="0 0 32 32" width="1em" height="1em" aria-hidden="true"><path d="M25 12A10 10 0 1 0 26 19" fill="none" stroke="${T_D}" stroke-width="6" stroke-linecap="round"/><path d="M25 12A10 10 0 1 0 26 19" fill="none" stroke="#6fd14a" stroke-width="3" stroke-linecap="round"/><path d="M27 4l-1 10-9-3z" fill="#6fd14a" stroke="${T_D}" stroke-width="2" stroke-linejoin="round"/></svg>`,
+    coeur: `<svg viewBox="0 0 32 32" width="1em" height="1em" aria-hidden="true"><path d="M16 28C7 21 3 16 3 11a6.5 6.5 0 0 1 13-1 6.5 6.5 0 0 1 13 1c0 5-4 10-13 17z" fill="#ff5d73" stroke="${T_D}" stroke-width="2.4" stroke-linejoin="round"/><path d="M8 9.5c1-2 3-2.5 4.5-2" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".75" fill="none"/></svg>`,
+    ok: `<svg viewBox="0 0 32 32" width="1em" height="1em" aria-hidden="true"><path d="M6 17l7 7L27 8" fill="none" stroke="${T_D}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 17l7 7L27 8" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    etoile: `<svg viewBox="0 0 32 32" width="1em" height="1em" aria-hidden="true"><path d="M16 3l3.8 8 8.7 1.1-6.4 6 1.7 8.6L16 22.5l-7.8 4.2 1.7-8.6-6.4-6 8.7-1.1z" fill="#ffe06e" stroke="${T_D}" stroke-width="2.2" stroke-linejoin="round"/><path d="M12.5 12.5l2-4" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".8"/></svg>`,
+    croix: `<svg viewBox="0 0 32 32" width="1em" height="1em" aria-hidden="true"><path d="M8 8l16 16M24 8L8 24" stroke="${T_D}" stroke-width="7" stroke-linecap="round"/><path d="M8 8l16 16M24 8L8 24" stroke="#e8836b" stroke-width="3.6" stroke-linecap="round"/></svg>`,
+    escargot: `<svg viewBox="0 0 32 32" width="1em" height="1em" aria-hidden="true"><path d="M3 26h22c3 0 4-2 4-4l-2-7" fill="#b7d36a" stroke="${T_D}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="14" cy="17" r="8.5" fill="#d9944a" stroke="${T_D}" stroke-width="2.2"/><path d="M14 17m-4 0a4 4 0 1 1 4 4" fill="none" stroke="${T_D}" stroke-width="2" stroke-linecap="round"/><path d="M26 16l-1-6M28 16l2-5" stroke="${T_D}" stroke-width="1.8" stroke-linecap="round"/></svg>`,
+    goutte: `<svg viewBox="0 0 32 32" width="1em" height="1em" aria-hidden="true"><path d="M16 3C11 11 7 15 7 20a9 9 0 0 0 18 0c0-5-4-9-9-17z" fill="#5cc4f2" stroke="${T_D}" stroke-width="2.4" stroke-linejoin="round"/><path d="M11.5 19c0-2 1-4 2.5-5.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none" opacity=".8"/></svg>`,
+    ciseaux: `<svg viewBox="0 0 32 32" width="1em" height="1em" aria-hidden="true"><path d="M13 19L27 5M19 19L5 5" stroke="${T_D}" stroke-width="5.5" stroke-linecap="round"/><path d="M13 19L27 5M19 19L5 5" stroke="#c3ccd6" stroke-width="2.4" stroke-linecap="round"/><circle cx="10" cy="23" r="4.5" fill="#ff8a3d" stroke="${T_D}" stroke-width="2.2"/><circle cx="22" cy="23" r="4.5" fill="#ff8a3d" stroke="${T_D}" stroke-width="2.2"/></svg>`,
+  };
   function visuel(a) {
     if (a.k) return `<img class="v" src="img/p-${a.k}.png" alt="" style="${a.teinte ? "filter:" + a.teinte : ""}">`;
     if (a.emplacement === "pot") return `<img class="v" src="${icoPot(a)}" alt="">`;
     if (a.emplacement === "lumiere") return `<img class="v" src="${icoLum(a)}" alt="">`;
     if (a.ico === "nectar") return `<span class="v vNectar"><span class="goutte"></span><b>+${a.effet.nectar}</b></span>`;
-    if (a.ico === "relance") return `<span class="v vRelance"><i>↻</i><span class="goutte"></span></span>`;
-    if (a.ico === "coeur") return `<span class="v vCoeur">❤️</span>`;
+    if (a.ico === "relance") return `<span class="v vRelance"><i>${DES.relance}</i><span class="goutte"></span></span>`;
+    if (a.ico === "coeur") return `<span class="v vCoeur">${DES.coeur}</span>`;
     return `<span class="v"></span>`;
   }
   function majPanneau() {
@@ -749,8 +761,8 @@
       const pos_ = possede(a), bloque = !pos_ && a.req && !a_(a.req), cher = !pos_ && (e.graines || 0) < a.cout;
       const equipe = a.emplacement && choix(a.emplacement).id === a.id;
       const cls = ["tuile", pos_ ? "possede" : "", bloque ? "bloque" : "", cher ? "cher" : "", equipe ? "equipe" : "", a.variante ? "variante" : "", a.effet && a.effet.graine ? "depart" : ""].join(" ");
-      const bas = pos_ ? (a.emplacement ? (equipe ? `<span class="ok">✓</span>` : "") : `<span class="ok">✓</span>`) : `<span class="prix"><span class="graine"></span>${a.cout}</span>`;
-      return `<button class="${cls}" data-id="${a.id}"><span class="vis">${visuel(a)}${bloque ? `<i class="cadenas"></i>` : ""}${a.variante ? `<i class="etoileV">★</i>` : ""}</span><span class="nom">${a.nom}</span>${bas}</button>`;
+      const bas = pos_ ? (a.emplacement ? (equipe ? `<span class="ok">${DES.ok}</span>` : "") : `<span class="ok">${DES.ok}</span>`) : `<span class="prix"><span class="graine"></span>${a.cout}</span>`;
+      return `<button class="${cls}" data-id="${a.id}"><span class="vis">${visuel(a)}${bloque ? `<i class="cadenas"></i>` : ""}${a.variante ? `<i class="etoileV">${DES.etoile}</i>` : ""}</span><span class="nom">${a.nom}</span>${bas}</button>`;
     }).join("");
   }
   // onglet « jardin » (rendu provisoire) : un pot par tuile, ou le choix du semis pour le pot touché
@@ -763,13 +775,13 @@
       gr.innerHTML = semis().map(s => {
         const bloque = st < (s.stade || 0), cher = (e.graines || 0) < s.cout;
         return `<button class="tuile ${bloque ? "bloque" : ""} ${cher ? "cher" : ""}" data-semis="${s.k}"><span class="vis"><img class="v" src="img/p-${s.k}.png" alt="">${bloque ? `<i class="cadenas"></i>` : ""}</span><span class="nom">${s.nom}</span><span class="prix"><span class="graine"></span>${s.cout}</span></button>`;
-      }).join("") + `<button class="tuile" data-semis=""><span class="vis"><span class="v">✕</span></span><span class="nom">Retour</span></button>`;
+      }).join("") + `<button class="tuile" data-semis=""><span class="vis"><span class="v">${DES.croix}</span></span><span class="nom">Retour</span></button>`;
       return;
     }
     const potA = choix("pot"), soif = regJ().soif || .25;
     gr.innerHTML = pots().map((p, i) => {
       if (!p.k) return `<button class="tuile" data-pot="${i}"><span class="vis"><img class="v" src="${icoPot(potA)}" alt=""></span><span class="nom">+</span></button>`;
-      const s = semi(p.k) || { nom: p.k }, mure = p.p >= 1, etat = p.nu ? "🐌" : p.eau < soif ? "💧" : p.taille ? "✂" : mure ? "✓" : Math.round(p.p * 100) + " %";
+      const s = semi(p.k) || { nom: p.k }, mure = p.p >= 1, etat = p.nu ? DES.escargot : p.eau < soif ? DES.goutte : p.taille ? DES.ciseaux : mure ? DES.ok : Math.round(p.p * 100) + " %";
       return `<button class="tuile ${mure ? "possede" : ""}" data-pot="${i}"><span class="vis"><img class="v" src="img/p-${p.k}.png" alt="" style="transform:scale(${(.35 + .65 * Math.min(1, p.p)).toFixed(2)})"></span><span class="nom">${s.nom}</span><span class="prix">${etat}</span></button>`;
     }).join("");
   }
