@@ -46,8 +46,10 @@
 html.ja-attente #ecranTitre .panneau { visibility: hidden; }
 #ecranSerre.accueil .serreRetour { display: none; }
 html.ja-code #btSerre { display: none !important; }
-.jaBarre { position: absolute; left: max(12px, var(--sa-l)); right: calc(44% + 12px); bottom: max(10px, var(--sa-b)); z-index: 4;
-  display: flex; flex-direction: column; align-items: center; gap: 7px; pointer-events: none; }
+.jaBarre { position: absolute; left: max(12px, var(--sa-l)); right: max(12px, var(--sa-r)); bottom: max(8px, var(--sa-b)); z-index: 4;
+  display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 12px; pointer-events: none; }
+.jaBarre .jaPC, .jaBarre .jaErreur { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); max-width: 92%; }
+.serre.tiroirOuvert .jaBarre { display: none; }
 .jaBarre > * { pointer-events: auto; }
 .jaBarre button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .jaAutre { display: flex; align-items: center; gap: 7px; background: rgba(253,243,226,.9); color: #5a4326; font-weight: 800; font-size: 13.5px;

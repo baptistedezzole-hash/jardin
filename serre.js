@@ -6,7 +6,7 @@
 (function () {
   const BASE = location.pathname.replace(/[^/]*$/, "");
   const CLE_STADE = "jardin-serre-stade", CLE_ETAT = "jardin-serre-etat";
-  const Z = { dispo: false, e: null, cat: null, ouvert: false, onglet: "bonus", occupe: false, vFin: -1,
+  const Z = { dispo: false, e: null, cat: null, ouvert: false, onglet: "jardin", rayon: "bonus", occupe: false, vFin: -1,
     jardin: null, jOff: false, filVu: -1, fetes: new Set(), semisPot: -1, outil: "main", vise: -1, tTouche: 0 };
   // jardin vivant (pots plantés, soins à deux) : logique ici ; rendu provisoire dans l'onglet « jardin » du panneau
   // identité de ce téléphone pour la présence et l'arrosage à deux (par onglet : deux onglets = deux jardiniers)
@@ -15,8 +15,8 @@
     return m; })();
   const COULEUR = ["#ff8fb1", "#7fe6e0", "#ffd54a", "#c9a0ff", "#9be36a"][[...MOI].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 5];
   let ov, cv, ctx, fx, fctx, cw = 0, ch = 0, dpr = 1, raf = 0, tPrec = 0;
-  const A = { sf: 0, cible: 0, fill: 0, balai: -1, lueur: 0, parts: [], vols: [], pousses: {} };
-  const IMGS = {};   // img/serre/stade-N.png (visuels ChatGPT, facultatifs)
+  const A = { sf: 0, cible: 0, fill: 0, balai: -1, lueur: 0, parts: [], vols: [], pousses: {}, saut: {} };
+  const IMGS = {};   // fond vu du dessus, objets du décor et papillons (visuels ChatGPT détourés)
 
   // ------------------------------------------------------------ outils
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -79,7 +79,11 @@
     SerreLocal.catalogue(Z.cat);
     SerreLocal.ecouter(recu);   // fusion venue de l'autre téléphone, récompense, etc.
     await rafraichir();
-    stades().forEach((s, i) => { const im = new Image(); im.onload = () => { IMGS[i] = im; }; im.src = "img/serre/stade-" + i + ".png"; });
+    const charge = (cle, src) => { const im = new Image(); im.onload = () => { IMGS[cle] = im; flouCle = ""; }; im.src = src; };
+    charge("fond", "img/serre/fond-dessus.jpg");
+    ["arrosoir", "brouette", "hortensia-rose", "hortensia-violet", "lierre-blanc", "pensees"].forEach(n => charge(n, "img/serre/obj-" + n + ".png"));
+    [1, 2, 3].forEach(n => charge("papillon" + n, "img/decor/papillon-" + n + ".png"));
+    ["o-bonsai", "o-nainchance", "o-cloche"].forEach(n => charge(n, "img/" + n + ".png"));
   }
 
   // ------------------------------------------------------------ dans la partie
@@ -134,9 +138,10 @@
     if (p) etincelles(p[0], p[1], 14, "#ff8fb1");
     if (f.i != null) secouer(f.i, "duo");
   }
-  function posPot(i) { const t = ov && ov.querySelector(`.tuile[data-pot="${i}"]`); return t && Z.onglet === "jardin" ? pos(t) : null; }
+  function posPot(i) { const b = Z.ouvert && bac(i); return b ? [b.x + b.w / 2, b.y + b.h / 2] : null; }
   function secouer(i, cls) {
     const t = ov && ov.querySelector(`.tuile[data-pot="${i}"]`); if (!t) return;
+    A.saut[i] = Z.t || 0;
     t.classList.remove("hop", cls); void t.offsetWidth; t.classList.add("hop", cls);
     setTimeout(() => t.classList.remove(cls), 900);
   }
@@ -153,7 +158,7 @@
   }
   async function semer(i, k) {
     const ok = await actionJ("planter", { pot: i, k }, i);
-    if (ok) { son("planter"); vibrer(25); Z.semisPot = -1; majPanneau(); secouer(i, "neuve"); try { if (window.PlantesAnim) PlantesAnim.ev("pose", "serre-" + i); } catch (e) {} }
+    if (ok) { son("planter"); vibrer(25); Z.semisPot = -1; Z.onglet = "jardin"; majPanneau(); secouer(i, "neuve"); try { if (window.PlantesAnim) PlantesAnim.ev("pose", "serre-" + i); } catch (e) {} }
     return ok;
   }
   async function arroser(i) {
@@ -193,7 +198,8 @@
     if (Z.jOff || !Z.dispo || presEnCours) return;
     presEnCours = true;
     const corps = { qui: MOI, x: 0, y: 0, o: Z.outil, c: COULEUR, vu: Date.now() - Z.tTouche < 3000 };
-    if (Z.vise >= 0 && Z.vise < pots().length) { corps.x = (Z.vise + .5) / Math.max(1, pots().length); corps.y = .8; }
+    const bv = Z.vise >= 0 && Z.vise < pots().length && cw > 0 && bac(Z.vise);
+    if (bv) { corps.x = clamp((bv.x + bv.w / 2) / cw, 0, 1); corps.y = clamp((bv.y + bv.h / 2) / ch, 0, 1); }
     if (part) corps.part = true;
     try { await api("/presence", corps); } catch (e) { if (e.code === 404) Z.jOff = true; }
     presEnCours = false;
@@ -376,240 +382,273 @@
     return true;
   }
 
-  // ------------------------------------------------------------ dessin : la serre
+  // ------------------------------------------------------------ dessin : la serre vue du dessus
+  // fond peint img/serre/fond-dessus.jpg (1672×941 : allées en croix, fontaine, établi) ; bacs, plantes et vie dessinés par-dessus.
+  // Coordonnées « image » (px du fond) -> écran par X() / Y().
   function f(k) { return doux(A.sf - (k - 1)); }   // apparition des éléments du stade k (0 -> 1)
-  function geometrie() {
-    const ZW = cw * .56, sf = A.sf;
-    const cx = ZW * .5 + 4, sol = ch * .79;
-    const hTot = Math.min((sol - 62) * (.6 + .1 * sf), sol - 104);   // le dôme reste sous le nom du stade
-    const gw = ZW * (.46 + .09 * sf), gh = hTot * lerp(.6, .64, sf / 4), rh = hTot - gh;
-    return { ZW, cx, sol, gw, gh, rh, x0: cx - gw / 2, x1: cx + gw / 2, toit: sol - gh };
+  const FW = 1672, FH = 941, BW = 160, BH = 190;
+  const COLS = [205, 395, 585, 925, 1115, 1305], RANGS = [205, 550];
+  // ordre de remplissage des bacs [rangée, colonne] : du centre (près de la fontaine) vers les bords
+  const ORDRE = [[0, 2], [0, 3], [1, 2], [1, 3], [0, 1], [0, 4], [1, 1], [1, 4], [0, 0], [0, 5], [1, 0], [1, 5]];
+  const FONTAINE = [835, 455], ETABLI = [835, 92];
+  const GRAPPE = [[.3, .46], [.72, .42], [.5, .64], [.24, .88], [.77, .88]];
+  const REPLI = { d_bonsai: "o-bonsai", d_nain: "o-nainchance", d_carillon: "o-cloche" };
+  let E = { s: 1, ox: 0, oy: 0 }, flou = null, flouCle = "";
+  function echelle() { const s = Math.max(ch / FH, Math.min(cw / FW, ch / FH * 1.12)) || 1; E = { s, ox: (cw - FW * s) / 2, oy: (ch - FH * s) / 2 }; return E; }
+  const X = (px) => E.ox + px * E.s, Y = (py) => E.oy + py * E.s;
+  function bac(i) { const o = ORDRE[i]; return o ? { x: X(COLS[o[1]]), y: Y(RANGS[o[0]]), w: BW * E.s, h: BH * E.s } : null; }
+  // image centrée en (x, y), largeur w px écran
+  function image(c, im, x, y, w, a, rot, sx) {
+    if (!im || !im.width || a <= .01) return;
+    const h = w * im.height / im.width;
+    c.save(); c.globalAlpha *= clamp(a, 0, 1); c.translate(x, y); if (rot) c.rotate(rot); if (sx != null) c.scale(sx, 1);
+    c.drawImage(im, -w / 2, -h / 2, w, h); c.restore();
   }
-  function toitY(G, s) { const u = 2 * s - 1, gable = 1 - Math.abs(u), arc = Math.sqrt(Math.max(0, 1 - u * u)); return G.toit - G.rh * lerp(gable, arc, f(4)) * lerp(.85, 1, f(4)); }
-  function cheminToit(c, G) { c.moveTo(G.x0, G.sol); c.lineTo(G.x0, G.toit); for (let i = 0; i <= 28; i++) { const s = i / 28; c.lineTo(G.x0 + s * G.gw, toitY(G, s)); } c.lineTo(G.x1, G.sol); c.closePath(); }
+  function objet(c, n, px, py, w, a, t, ph) {   // objet du décor qui apparaît en grandissant, avec un léger souffle
+    if (a <= .01) return;
+    const sc = .55 + .45 * doux(a * 1.4);
+    image(c, IMGS[n], X(px), Y(py), w * E.s * sc, a, Math.sin(t * .9 + (ph || 0)) * .018);
+  }
 
   function dessiner(t) {
-    const c = ctx; c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const G = geometrie(), nuit = doux((A.sf - 1.25) / 1.2) * .9, lum = choix("lumiere").couleur, potA = choix("pot");
-    // ciel
-    const ciel = c.createLinearGradient(0, 0, 0, G.sol);
-    ciel.addColorStop(0, mix("#9fd3ee", "#1b2550", nuit)); ciel.addColorStop(.6, mix("#cfe9ef", "#5b4a86", nuit)); ciel.addColorStop(1, mix("#f7ecd0", "#f0a06b", nuit));
-    c.fillStyle = ciel; c.fillRect(0, 0, cw, ch);
-    if (nuit > .3) {   // étoiles
-      for (let i = 0; i < 60; i++) { const x = hasard(i) * cw, y = hasard(i + 50) * G.sol * .7, a = (nuit - .3) * (.5 + .5 * Math.sin(t * 2 + i * 3)); c.fillStyle = `rgba(255,250,230,${a})`; c.fillRect(x, y, 1.6, 1.6); }
+    const c = ctx; c.setTransform(dpr, 0, 0, dpr, 0, 0); echelle();
+    const s = E.s, fond = IMGS.fond, lum = choix("lumiere").couleur || "#ffd27a";
+    // fond : marges floues et assombries (en cache), puis la serre peinte
+    if (fond) {
+      const cle = cw + "x" + ch;
+      if (flouCle !== cle) {
+        flouCle = cle; flou = document.createElement("canvas");
+        flou.width = Math.max(1, Math.round(cw / 5)); flou.height = Math.max(1, Math.round(ch / 5));
+        const g = flou.getContext("2d"), k = Math.max(flou.width / FW, flou.height / FH) * 1.08;
+        try { g.filter = "blur(4px) brightness(.55) saturate(.85)"; } catch (e) {}
+        g.drawImage(fond, (flou.width - FW * k) / 2, (flou.height - FH * k) / 2, FW * k, FH * k);
+      }
+      c.drawImage(flou, 0, 0, cw, ch);
+      c.fillStyle = "rgba(30,14,4,.45)"; c.fillRect(E.ox - 2, E.oy + 4, FW * s + 4, FH * s);
+      c.drawImage(fond, E.ox, E.oy, FW * s, FH * s);
+    } else { c.fillStyle = "#c9733f"; c.fillRect(0, 0, cw, ch); }
+
+    // l'eau de la fontaine scintille
+    for (let i = 0; i < 4; i++) {
+      const a = t * .7 + i * 1.7, r = (30 + 22 * hasard(i)) * s, v = Math.max(0, Math.sin(t * 2.3 + i * 2.1));
+      c.fillStyle = `rgba(255,255,255,${.55 * v})`; etoile(c, X(FONTAINE[0]) + Math.cos(a) * r, Y(FONTAINE[1] + 6) + Math.sin(a) * r * .6, 3.2 * v + .5);
     }
-    // visuel ChatGPT du stade (s'il existe), en fondu entre deux stades
-    const i0 = Math.floor(A.sf), i1 = Math.min(stades().length - 1, i0 + 1), fr = A.sf - i0;
-    const avecImage = !!IMGS[i0];
-    if (avecImage) {
-      couvrir(c, IMGS[i0], 1);
-      if (fr > .01 && IMGS[i1]) couvrir(c, IMGS[i1], fr);
-    } else {
-      collines(c, G, nuit, t);
-      serre(c, G, t, nuit, lum, potA);
+
+    // décor qui arrive avec la progression : arrosoir, brouette, hortensias, pensées, lierre
+    objet(c, "arrosoir", 520, 462, 105, f(1), t, 1);
+    objet(c, "brouette", 1195, 462, 160, f(1), t, 2);
+    objet(c, "hortensia-violet", 168, 132, 150, f(2), t, 3);
+    objet(c, "hortensia-rose", 1505, 128, 150, f(2), t, 4);
+    objet(c, "pensees", 160, 812, 135, f(2), t, 5);
+    objet(c, "pensees", 1512, 812, 135, f(2), t, 6);
+    objet(c, "lierre-blanc", 330, 112, 118, f(3), t, 7);
+    objet(c, "lierre-blanc", 1345, 112, 118, f(3), t, 8);
+    objet(c, "hortensia-rose", 285, 812, 112, f(4), t, 9);
+    objet(c, "hortensia-violet", 1388, 812, 112, f(4), t, 10);
+
+    // plantes de la serre (graines et variantes débloquées) en pots sur l'établi
+    etabli(c, t);
+
+    // les bacs : pots plantés à deux, puis le bac suivant (verrouillé)
+    const ps = (Z.jOff || !Z.jardin) ? [] : pots();
+    ps.forEach((p, i) => { const b = bac(i); if (b) dessinerBac(c, b, t, p, i); });
+    if (ps.length && ps.length < ORDRE.length) {
+      const b = bac(ps.length);
+      if (ps.length >= ORDRE.length - 1) dessinerBac(c, b, t, { decor: true }, ps.length);   // tous les pots : le dernier bac est fleuri
+      else { c.save(); c.globalAlpha = .42; dessinerBac(c, b, t, null, ps.length); c.restore();
+        c.save(); c.setLineDash([6, 5]); c.lineWidth = 2; c.strokeStyle = "rgba(255,240,210,.75)"; rond(c, b.x + 1, b.y + 1, b.w - 2, b.h - 2, 5); c.stroke(); c.restore(); }
     }
-    // lumières et lucioles (stade 2+), par-dessus le visuel aussi
-    lucioles(c, G, t, lum);
-    // étagère du premier plan : les plantes débloquées, dans les pots choisis
-    etagereAvant(c, G, t, potA);
-    // balayage de lumière (palier franchi)
+
+    // déco posée à deux
+    arts().forEach(a => { if (a.pose && a_(a.id)) deco(c, a, t); });
+
+    // ceux qui sont là aussi : un anneau de leur couleur sur le bac touché
+    autres().forEach(o => { if (!(o.x > 0)) return; const x = o.x * cw, y = o.y * ch, r = 26 + Math.sin(t * 4) * 3;
+      c.strokeStyle = rgba(o.c || "#ff8fb1", .85); c.lineWidth = 3; c.beginPath(); c.arc(x, y, r, 0, 7); c.stroke(); });
+
+    // la vie : papillons, abeilles, lucioles de la lumière choisie
+    const nP = 1 + Math.round(2 * f(1) + 2 * f(3) + f(4));
+    for (let j = 0; j < nP; j++) papillon(c, t, j);
+    const nA = Math.round(2 * f(2) + 2 * f(4));
+    for (let j = 0; j < nA; j++) abeille(c, t, j, ps.length);
+    const nL = Math.round(6 * f(2) + 6 * f(4));
+    for (let j = 0; j < nL; j++) {
+      const x = X(200 + hasard(j + 40) * 1270 + Math.sin(t * .3 + j) * 40), y = Y(150 + hasard(j + 60) * 600 + Math.sin(t * .45 + j * 2) * 30), v = .5 + .5 * Math.sin(t * 1.8 + j * 3);
+      const g = c.createRadialGradient(x, y, 0, x, y, 9); g.addColorStop(0, rgba(lum, .75 * v)); g.addColorStop(1, rgba(lum, 0));
+      c.fillStyle = g; c.beginPath(); c.arc(x, y, 9, 0, 7); c.fill();
+    }
+
+    // lumière chaude (couleur de la lumière choisie) et coins adoucis : ambiance cocon
+    c.save(); c.globalCompositeOperation = "soft-light";
+    let g = c.createRadialGradient(X(835), Y(360), 30 * s, X(835), Y(440), 980 * s);
+    g.addColorStop(0, rgba(lum, .5 + .15 * f(2))); g.addColorStop(1, rgba(lum, .08));
+    c.fillStyle = g; c.fillRect(0, 0, cw, ch); c.restore();
+    g = c.createRadialGradient(cw / 2, ch * .48, Math.min(cw, ch) * .45, cw / 2, ch * .5, Math.max(cw, ch) * .75);
+    g.addColorStop(0, "rgba(40,18,4,0)"); g.addColorStop(1, "rgba(40,18,4,.42)");
+    c.fillStyle = g; c.fillRect(0, 0, cw, ch);
+
+    // palier franchi : un balayage de lumière traverse la serre
     if (A.balai >= 0) {
-      const p = A.balai, x = lerp(-cw * .3, cw * .8, p);
-      c.save(); c.globalCompositeOperation = "lighter";
-      const g = c.createLinearGradient(x - 90, 0, x + 90, ch * .4);
-      g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(.5, `rgba(255,250,220,${.45 * Math.sin(p * Math.PI)})`); g.addColorStop(1, "rgba(255,255,255,0)");
-      c.fillStyle = g; c.beginPath(); cheminToit(c, G); c.fill(); c.restore();
+      const bx = lerp(-cw * .4, cw * 1.4, A.balai), lg = c.createLinearGradient(bx - 160, 0, bx + 160, ch * .35);
+      lg.addColorStop(0, "rgba(255,245,200,0)"); lg.addColorStop(.5, "rgba(255,245,200,.38)"); lg.addColorStop(1, "rgba(255,245,200,0)");
+      c.fillStyle = lg; c.fillRect(0, 0, cw, ch);
     }
   }
-  function couvrir(c, im, a) {
-    const ZW = cw * .56 + 40, s = Math.max(ZW / im.width, ch / im.height), w = im.width * s, h = im.height * s;
-    c.save(); c.globalAlpha = a; c.drawImage(im, (ZW - w) / 2, (ch - h) / 2, w, h);
-    const g = c.createLinearGradient(ZW - 60, 0, ZW, 0); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(20,16,10,.5)");
-    c.fillStyle = g; c.fillRect(ZW - 60, 0, 60, ch); c.restore();
+
+  // un bac en bois sombre : terre (plus claire quand elle a soif), rangs de graines + pancarte, puis une grappe de plantes
+  function dessinerBac(c, b, t, p, i) {
+    const { x, y, w, h } = b, e = Math.max(3, w * .085), soif = regJ().soif || .25;
+    c.fillStyle = "rgba(45,22,8,.38)"; rond(c, x + 3, y + 5, w, h, 5); c.fill();
+    const g = c.createLinearGradient(x, y, x + w * .3, y + h); g.addColorStop(0, "#7a5232"); g.addColorStop(1, "#472c17");
+    c.fillStyle = g; rond(c, x, y, w, h, 5); c.fill();
+    const sec = p && p.k ? clamp((soif + .12 - (p.eau || 0)) / (soif + .12), 0, 1) : .15;
+    const tg = c.createLinearGradient(x, y, x, y + h); tg.addColorStop(0, mix("#352013", "#8f6c48", sec)); tg.addColorStop(1, mix("#4a2d1a", "#a07c56", sec));
+    c.fillStyle = tg; c.fillRect(x + e, y + e, w - 2 * e, h - 2 * e);
+    c.fillStyle = "rgba(0,0,0,.2)";
+    for (let k = 0; k < 30; k++) c.fillRect(x + e + hasard(i * 50 + k) * (w - 2 * e - 2), y + e + hasard(i * 50 + k + 7) * (h - 2 * e - 2), 1.8, 1.3);
+    c.fillStyle = "rgba(255,225,180,.12)";
+    for (let k = 0; k < 14; k++) c.fillRect(x + e + hasard(i * 70 + k) * (w - 2 * e - 2), y + e + hasard(i * 70 + k + 3) * (h - 2 * e - 2), 1.5, 1);
+    // planches : joints, reflet, poteaux
+    c.strokeStyle = "rgba(28,13,4,.6)"; c.lineWidth = 1;
+    c.strokeRect(x + e - .5, y + e - .5, w - 2 * e + 1, h - 2 * e + 1);
+    c.beginPath(); for (let k = 1; k < 3; k++) { const yy = y + h * k / 3; c.moveTo(x + 1, yy); c.lineTo(x + e - 1, yy); c.moveTo(x + w - e + 1, yy); c.lineTo(x + w - 1, yy); } c.stroke();
+    c.fillStyle = "rgba(255,210,150,.25)"; c.fillRect(x + 3, y + 1.5, w - 6, Math.max(1, e * .28));
+    c.fillStyle = "#3a2312"; [[x, y], [x + w - e, y], [x, y + h - e], [x + w - e, y + h - e]].forEach(([a, b2]) => c.fillRect(a, b2, e, e));
+    // le lierre gagne les planches (serre grimpante)
+    if (f(3) > .01) { c.fillStyle = rgba("#6f9a34", .9 * f(3));
+      for (let k = 0; k < 5; k++) { const r = hasard(i * 13 + k), cote = k % 2, px = cote ? x + r * w : x + (k > 2 ? w - e / 2 : e / 2), py = cote ? (k > 2 ? y + h - e / 2 : y + e / 2) : y + r * h;
+        c.beginPath(); c.ellipse(px, py, e * .7, e * .45, r * 6, 0, 7); c.fill(); } }
+    if (!p) return;
+    if (p.decor) { sillons(c, b, e, i); image(c, IMGS.pensees, x + w / 2, y + h * .5, w * .9, 1, Math.sin(t * .8) * .02); return; }
+    if (!p.k) { sillons(c, b, e, i); return; }
+    // saut au toucher (A.saut) : la grappe bondit et s'écrase un peu
+    const d = A.saut[i] != null ? t - A.saut[i] : 9, hop = d >= 0 && d < .7 ? Math.sin(d / .7 * Math.PI) * h * .09 * (1 - d / .7 * .4) : 0;
+    const pp = clamp(p.p || 0, 0, 1);
+    if (pp < .12) {   // semis : rangs de graines, une pousse, la pancarte de la plante
+      sillons(c, b, e, i);
+      pousse(c, x + w * .5, y + h * .62 - hop, h * (.12 + pp * 1.6), t, i + 1);
+      pancarte(c, x + w * .78, y + h * .8, w, p.k, t);
+    } else {
+      feuillage(c, b, e, i, pp);
+      const n = 2 + Math.round(3 * pp), hh = h * (.36 + .3 * pp);
+      GRAPPE.slice(0, n).map((q, j) => [q, j]).sort((a, b2) => a[0][1] - b2[0][1]).forEach(([q, j]) => {
+        const sc = 1 - .12 * (j % 2);
+        plante(c, p.k, x + q[0] * w, y + q[1] * h - hop * (1 + j * .1), hh * sc, t + j * 1.7, null, 1);
+      });
+      if (p.taille) for (let k = 0; k < 6; k++) { c.fillStyle = ["#c9a23a", "#a7832c", "#8a6a2a"][k % 3]; c.beginPath(); c.ellipse(x + e + hasard(i * 9 + k) * (w - 2 * e), y + h * .55 + hasard(i * 9 + k + 4) * (h * .4 - e), w * .07, w * .035, k, 0, 7); c.fill(); }
+    }
+    if (p.nu) escargot(c, x + w - e * .4, y + h * (.35 + .25 * Math.sin(t * .4 + i)), Math.max(7, w * .1));
+    if (Z.semisPot === i) { c.save(); c.strokeStyle = `rgba(255,224,110,${.7 + .3 * Math.sin(t * 5)})`; c.lineWidth = 3; c.shadowColor = "#ffe06e"; c.shadowBlur = 12; rond(c, x - 2, y - 2, w + 4, h + 4, 7); c.stroke(); c.restore(); }
   }
-  function collines(c, G, nuit, t) {
-    // arbres au loin
-    for (let i = 0; i < 9; i++) {
-      const x = hasard(i + 7) * cw * .62, r = 26 + hasard(i + 2) * 30, y = G.sol - 6;
-      c.fillStyle = mix(i % 2 ? "#6fa858" : "#5b9448", "#1e2f3a", nuit * .85);
-      c.beginPath(); c.arc(x, y - r * .5, r, 0, 7); c.arc(x + r * .7, y - r * .2, r * .7, 0, 7); c.arc(x - r * .7, y - r * .15, r * .65, 0, 7); c.fill();
-    }
-    c.fillStyle = mix("#7dbb55", "#24402a", nuit);
-    c.beginPath(); c.moveTo(0, G.sol - 10); for (let x = 0; x <= cw; x += 20) c.lineTo(x, G.sol - 10 + Math.sin(x * .013) * 6); c.lineTo(cw, ch); c.lineTo(0, ch); c.fill();
-    c.fillStyle = mix("#5e9c3c", "#1c3320", nuit);
-    c.fillRect(0, G.sol + 6, cw, ch);
-    // allée de pierres jusqu'à la porte
-    c.fillStyle = mix("#d9c7a0", "#6d6070", nuit);
-    for (let i = 0; i < 4; i++) { const y = G.sol + 12 + i * 14, w = 26 + i * 8; c.beginPath(); c.ellipse(G.cx + Math.sin(i * 2) * 6, y, w / 2, 4 + i, 0, 0, 7); c.fill(); }
-  }
-  function serre(c, G, t, nuit, lum, potA) {
-    const bois = mix("#8b6a4a", "#f4f1e6", doux(A.sf - .4)), ep = 2.5 + A.sf * .4;
-    // ombre au sol
-    c.fillStyle = "rgba(0,0,0,.18)"; c.beginPath(); c.ellipse(G.cx, G.sol + 4, G.gw * .58, 9, 0, 0, 7); c.fill();
-    // intérieur : vitre + lueur chaude le soir
-    c.save(); c.beginPath(); cheminToit(c, G); c.clip();
-    const vit = c.createLinearGradient(0, G.toit - G.rh, 0, G.sol);
-    vit.addColorStop(0, mix("#d9f1f7", "#2e3a5e", nuit)); vit.addColorStop(1, mix("#bfe3e6", "#3c3a52", nuit));
-    c.fillStyle = vit; c.fillRect(G.x0, G.toit - G.rh - 40, G.gw, G.gh + G.rh + 40);
-    if (f(3) > 0) { const g = c.createRadialGradient(G.cx, G.sol - G.gh * .4, 4, G.cx, G.sol - G.gh * .4, G.gw * .7); g.addColorStop(0, rgba(lum, .38 * f(3))); g.addColorStop(1, rgba(lum, 0)); c.fillStyle = g; c.fillRect(G.x0, G.toit - G.rh, G.gw, G.gh + G.rh); }
-    // sol carrelé
-    c.fillStyle = mix("#c79a6b", "#5a4438", nuit * .7); c.fillRect(G.x0, G.sol - 10, G.gw, 10);
-    // grandes plantes au sol (stade 1+)
-    const grandes = ["tournesol", "sarracenie", "rose", "nepenthes", "lavande", "dionee"];
-    const ng = Math.min(grandes.length, Math.ceil(A.sf * 1.5));
-    for (let i = 0; i < ng; i++) {
-      const s = doux((A.sf * 1.5 - i) * 1.2), cote = i % 2 ? 1 : -1, rang = Math.floor(i / 2);
-      const x = G.cx + cote * (G.gw * (.4 - rang * .12));
-      plante(c, grandes[i], x, G.sol - 6, G.gh * (.5 - rang * .06), t, null, s * f(1));
-    }
-    // étagères avec pots et pousses
-    const ne = 1 + (A.sf >= .5 ? 1 : 0) + (A.sf >= 2.5 ? 1 : 0);
-    const places = Math.max(3, Math.floor((G.gw - 60) / 34));
-    let n = 0;
-    for (let e = 0; e < ne; e++) {
-      const fe = e === 0 ? 1 : e === 1 ? doux(A.sf * 2) : doux((A.sf - 2.5) * 2);
-      const y = G.sol - G.gh * (.24 + e * .27), xa = G.cx - (G.gw - 70) / 2, xb = G.cx + (G.gw - 70) / 2;
-      c.fillStyle = `rgba(110,74,40,${fe})`; c.fillRect(xa - 6, y, (xb - xa + 12) * fe, 5);
-      c.fillStyle = `rgba(70,46,24,${fe})`; c.fillRect(xa - 6, y + 5, (xb - xa + 12) * fe, 2);
-      c.fillRect(xa, y + 7, 3, 9 * fe); c.fillRect(xb - 3, y + 7, 3, 9 * fe);
-      for (let p = 0; p < places; p++) {
-        const s = clamp(A.fill - n, 0, 1); n++;
-        if (s <= 0 || fe < .6) continue;
-        const x = lerp(xa + 14, xb - 14, places > 1 ? p / (places - 1) : .5), w = 20;
-        c.save(); c.globalAlpha = Math.min(1, s * 2);
-        dessinerPot(c, x, y, w, 16, potA, t);
-        terreEtPousse(c, x, y - 16, w, doux(s), t, e * 31 + p * 7 + 1);
-        c.restore();
-      }
-    }
-    // suspensions (stade 4)
-    if (f(4) > 0) {
-      for (let i = 0; i < 3; i++) {
-        const s = (i + 1) / 4, x = G.x0 + s * G.gw, yh = toitY(G, s) + 4, L = G.rh * .5 * f(4) + 10, by = yh + L;
-        c.strokeStyle = "rgba(60,44,30,.8)"; c.lineWidth = 1; c.beginPath(); c.moveTo(x, yh); c.lineTo(x - 9, by); c.moveTo(x, yh); c.lineTo(x + 9, by); c.stroke();
-        c.fillStyle = mix("#9a6a3c", "#000000", .1); c.beginPath(); c.ellipse(x, by, 11, 6, 0, 0, Math.PI); c.fill();
-        c.strokeStyle = "#4f9a34"; c.lineWidth = 2;
-        for (let k = -2; k <= 2; k++) { const len = (16 + hasard(i * 5 + k) * 22) * f(4), sw = Math.sin(t * 1.4 + k + i) * 3; c.beginPath(); c.moveTo(x + k * 4, by); c.quadraticCurveTo(x + k * 6 + sw, by + len * .6, x + k * 7 + sw * 1.5, by + len); c.stroke(); c.fillStyle = k % 2 ? "#ff8fb1" : "#7cc456"; c.beginPath(); c.arc(x + k * 7 + sw * 1.5, by + len, 2.5, 0, 7); c.fill(); }
-      }
-    }
-    c.restore();
-    // armature : soubassement, montants, toit, porte
-    c.fillStyle = mix("#9a7a5a", "#5d5560", nuit * .6); c.fillRect(G.x0 - 4, G.sol - 12, G.gw + 8, 14);
-    c.fillStyle = "rgba(0,0,0,.15)"; for (let x = G.x0; x < G.x1; x += 16) c.fillRect(x, G.sol - 12, 1, 14);
-    c.strokeStyle = bois; c.lineWidth = ep; c.lineJoin = "round";
-    c.beginPath(); cheminToit(c, G); c.stroke();
-    const nm = 4 + Math.round(A.sf);
-    c.lineWidth = ep * .55;
-    c.beginPath();
-    for (let i = 1; i < nm; i++) { const s = i / nm, x = G.x0 + s * G.gw; c.moveTo(x, G.sol - 12); c.lineTo(x, toitY(G, s)); }
-    c.moveTo(G.x0, G.toit); c.lineTo(G.x1, G.toit);
-    c.moveTo(G.x0, G.sol - G.gh * .5); c.lineTo(G.x1, G.sol - G.gh * .5);
-    c.stroke();
-    // reflets sur les vitres
-    c.save(); c.beginPath(); cheminToit(c, G); c.clip(); c.globalAlpha = .22 * (1 - nuit * .6); c.fillStyle = "#ffffff";
-    for (let i = 0; i < 3; i++) { const x = G.x0 + G.gw * (.12 + i * .3); c.beginPath(); c.moveTo(x, G.sol); c.lineTo(x + 14, G.sol); c.lineTo(x + 60, G.toit - G.rh); c.lineTo(x + 46, G.toit - G.rh); c.fill(); }
-    c.restore();
-    // porte
-    const pw = Math.min(46, G.gw * .16), ph = G.gh * .62;
-    c.fillStyle = rgba("#1d2a1a", .25); c.fillRect(G.cx - pw / 2, G.sol - 12 - ph, pw, ph);
-    c.strokeStyle = bois; c.lineWidth = ep * .7; c.strokeRect(G.cx - pw / 2, G.sol - 12 - ph, pw, ph);
-    c.beginPath(); c.moveTo(G.cx, G.sol - 12 - ph); c.lineTo(G.cx, G.sol - 12); c.stroke();
-    c.fillStyle = "#f0c35a"; c.beginPath(); c.arc(G.cx - 4, G.sol - 12 - ph * .45, 2, 0, 7); c.arc(G.cx + 4, G.sol - 12 - ph * .45, 2, 0, 7); c.fill();
-    // lanterneau (stade 4)
-    if (f(4) > 0) {
-      const ay = toitY(G, .5), lw = G.gw * .13, lh = G.rh * .32 * f(4);
-      c.fillStyle = mix("#d9f1f7", "#3e4a70", nuit); c.fillRect(G.cx - lw / 2, ay - lh, lw, lh);
-      if (nuit > 0) { c.fillStyle = rgba(lum, .45 * f(4) * nuit); c.fillRect(G.cx - lw / 2, ay - lh, lw, lh); }
-      c.strokeStyle = bois; c.lineWidth = ep * .7; c.strokeRect(G.cx - lw / 2, ay - lh, lw, lh);
-      c.beginPath(); c.moveTo(G.cx - lw * .6, ay - lh); c.quadraticCurveTo(G.cx, ay - lh - lw * .7 * f(4), G.cx + lw * .6, ay - lh); c.stroke();
-      c.fillStyle = "#f0c35a"; c.beginPath(); c.arc(G.cx, ay - lh - lw * .38 * f(4) - 4, 3 * f(4), 0, 7); c.fill();
-    }
-    // lierre qui grimpe (stade 3+)
-    if (f(3) > 0) lierre(c, G, t, f(3));
-    // guirlande (stade 2+)
-    if (f(2) > 0) guirlande(c, G, t, lum, f(2), nuit);
-  }
-  function lierre(c, G, t, g) {
-    const chemins = [
-      [[G.x0, G.sol - 8], [G.x0, G.toit], ...Array.from({ length: 8 }, (_, i) => [G.x0 + (i + 1) / 18 * G.gw, toitY(G, (i + 1) / 18)])],
-      [[G.x1, G.sol - 8], [G.x1, G.toit], ...Array.from({ length: 8 }, (_, i) => [G.x1 - (i + 1) / 18 * G.gw, toitY(G, 1 - (i + 1) / 18)])],
-      [[G.cx - G.gw * .3, G.sol - 10], [G.cx - G.gw * .3 - 6, G.sol - G.gh * .55]],
-      [[G.cx + G.gw * .3, G.sol - 10], [G.cx + G.gw * .3 + 5, G.sol - G.gh * .45]],
-    ];
-    chemins.forEach((pts, ci) => {
-      let L = 0; const seg = []; for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(d); L += d; }
-      const lim = L * g; let fait = 0, k = 0;
-      c.strokeStyle = "#3d6e22"; c.lineWidth = 2;
-      c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
-      for (let i = 1; i < pts.length && fait < lim; i++) {
-        const d = seg[i - 1], u = Math.min(1, (lim - fait) / d);
-        const ax = pts[i - 1][0], ay = pts[i - 1][1], bx = lerp(ax, pts[i][0], u), by = lerp(ay, pts[i][1], u);
-        c.lineTo(bx, by);
-        // feuilles le long du segment
-        for (let s = 0; s < d * u; s += 8) {
-          const px = lerp(ax, pts[i][0], s / d), py = lerp(ay, pts[i][1], s / d), cote = (k++ % 2) ? 1 : -1, sw = Math.sin(t * 1.6 + k) * .25;
-          const tail = 4.2 + hasard(k + ci * 40) * 2.4;
-          c.save(); c.translate(px, py); c.rotate(cote * .9 + sw);
-          c.fillStyle = (k % 3) ? "#4f9a34" : "#6dbb46"; c.beginPath(); c.ellipse(cote * tail * .7, 0, tail, tail * .62, 0, 0, 7); c.fill();
-          if (f(4) > 0 && hasard(k * 3 + ci) > .82) { c.fillStyle = hasard(k) > .5 ? "#ffc0d9" : "#fff6e0"; c.beginPath(); c.arc(cote * tail * 1.4, 0, 2.2 * f(4), 0, 7); c.fill(); }
-          c.restore();
-        }
-        fait += d;
-      }
-      c.stroke();
-    });
-  }
-  function guirlande(c, G, t, lum, g, nuit) {
-    const brins = f(4) > 0 ? 3 : 2;
-    for (let b = 0; b < brins; b++) {
-      const ya = G.toit + 6 + b * 10, sag = 14 + b * 4;
-      const xa = G.x0 + 8, xb = G.x1 - 8, nb = 9 + b * 2;
-      c.strokeStyle = "rgba(40,30,20,.75)"; c.lineWidth = 1.2;
-      c.beginPath(); for (let i = 0; i <= 20; i++) { const s = i / 20, x = lerp(xa, xb, s), y = ya + Math.sin(s * Math.PI * (b + 1)) * sag * (b ? .6 : 1); i ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke();
-      const allumees = Math.floor(nb * g + .001);
-      for (let i = 0; i < nb; i++) {
-        const s = (i + .5) / nb, x = lerp(xa, xb, s), y = ya + Math.sin(s * Math.PI * (b + 1)) * sag * (b ? .6 : 1) + 3;
-        const on = i < allumees, sc = .75 + .25 * Math.sin(t * 3 + i * 1.7 + b);
-        if (on) {
-          c.save(); c.globalCompositeOperation = "lighter";
-          const r = (10 + nuit * 10) * sc, gr = c.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, rgba(lum, .7)); gr.addColorStop(1, rgba(lum, 0));
-          c.fillStyle = gr; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.restore();
-        }
-        c.fillStyle = on ? mix(lum, "#ffffff", .55) : "rgba(90,80,70,.8)";
-        c.beginPath(); c.ellipse(x, y, 2.2, 3, 0, 0, 7); c.fill();
-      }
+  function sillons(c, b, e, i) {
+    const { x, y, w, h } = b;
+    for (let r = 0; r < 4; r++) {
+      const yy = y + e + (h - 2 * e) * (r + .6) / 4.2;
+      c.fillStyle = "rgba(20,10,3,.35)"; c.fillRect(x + e + 4, yy, w - 2 * e - 8, 2.2);
+      c.fillStyle = "rgba(255,220,170,.16)"; c.fillRect(x + e + 4, yy - 2, w - 2 * e - 8, 1.2);
+      c.fillStyle = "#e9cf9a";
+      for (let k = 0; k < 5; k++) { c.beginPath(); c.ellipse(x + e + 8 + k * (w - 2 * e - 16) / 4 + hasard(i * 31 + r * 5 + k) * 3, yy - .5, 1.6, 1.1, .4, 0, 7); c.fill(); }
     }
   }
-  function lucioles(c, G, t, lum) {
-    const g = f(2); if (g <= 0) return;
-    const n = Math.round((10 + 10 * f(4)) * g);
-    c.save(); c.globalCompositeOperation = "lighter";
-    for (let i = 0; i < n; i++) {
-      const bx = hasard(i + 100) * G.ZW, by = G.sol - hasard(i + 200) * (G.gh + G.rh) * .95;
-      const x = bx + Math.sin(t * .4 + i * 2.1) * 26 + Math.sin(t * 1.3 + i) * 6, y = by + Math.cos(t * .5 + i * 1.3) * 16;
-      const a = (.35 + .65 * Math.max(0, Math.sin(t * 1.8 + i * 4.7))) * g, r = 7;
-      const gr = c.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, rgba(i % 3 ? "#e6ff8a" : lum, .9 * a)); gr.addColorStop(1, "rgba(0,0,0,0)");
-      c.fillStyle = gr; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+  function feuillage(c, b, e, i, pp) {
+    const { x, y, w, h } = b, n = 8 + Math.round(10 * pp);
+    for (let k = 0; k < n; k++) {
+      const r = hasard(i * 17 + k), r2 = hasard(i * 17 + k + 5);
+      c.fillStyle = mix("#2f5a1c", "#79ad3c", hasard(i * 3 + k * 7));
+      c.beginPath(); c.ellipse(x + e + r * (w - 2 * e), y + e + r2 * (h - 2 * e), w * (.08 + .05 * pp), w * (.045 + .03 * pp), r * 6.3, 0, 7); c.fill();
     }
+  }
+  function pancarte(c, x, y, w, k, t) {
+    const pw = w * .3, ph = pw * .72, sw = Math.sin(t * 1.2 + x) * .03;
+    c.save(); c.translate(x, y); c.rotate(sw);
+    c.strokeStyle = "#5a3a1e"; c.lineWidth = Math.max(2, pw * .09); c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -ph * 1.25); c.stroke();
+    c.fillStyle = "#d9b27a"; rond(c, -pw / 2, -ph * 1.9, pw, ph, 3); c.fill();
+    c.strokeStyle = T_D; c.lineWidth = 1.2; c.stroke();
+    const im = img(k); if (im) { const hh = ph * .85, ww = hh * im.width / im.height; c.drawImage(im, -ww / 2, -ph * 1.86, ww, hh); }
     c.restore();
   }
-  function etagereAvant(c, G, t, potA) {
-    const ps = plantesSerre(), y = ch - 16, xa = 14, xb = G.ZW - 10;
-    // planche
-    const pg = c.createLinearGradient(0, y, 0, y + 14); pg.addColorStop(0, "#a8774a"); pg.addColorStop(.4, "#8a5a2e"); pg.addColorStop(1, "#5a381a");
-    c.fillStyle = "rgba(0,0,0,.25)"; c.fillRect(xa + 4, y + 14, xb - xa - 8, 4);
-    c.fillStyle = pg; rond(c, xa, y, xb - xa, 14, 4); c.fill();
-    c.fillStyle = "rgba(255,230,190,.25)"; c.fillRect(xa + 3, y + 1, xb - xa - 6, 2);
-    const n = Math.max(1, ps.length), pas = Math.min(64, (xb - xa - 20) / n);
-    const x0 = (xa + xb) / 2 - pas * (n - 1) / 2;
-    if (!ps.length) { dessinerPot(c, x0, y, 30, 24, potA, t); terreEtPousse(c, x0, y - 24, 30, 0, t, 1); return; }
+  function escargot(c, x, y, r) {
+    c.fillStyle = "#b7d36a"; c.strokeStyle = T_D; c.lineWidth = 1.3;
+    c.beginPath(); c.ellipse(x, y + r * .45, r * .45, r * 1.1, 0, 0, 7); c.fill(); c.stroke();
+    c.fillStyle = "#d9944a"; c.beginPath(); c.arc(x, y, r * .75, 0, 7); c.fill(); c.stroke();
+    c.beginPath(); c.arc(x, y, r * .35, 0, 5); c.stroke();
+  }
+  function etabli(c, t) {
+    const ps = plantesSerre().slice(0, 10), potA = choix("pot"), s = E.s;
+    if (!ps.length) return;
+    const n = ps.length, xa = n <= 5 ? 700 : 575, xb = n <= 5 ? 970 : 1100, pas = n > 1 ? (xb - xa) / (n - 1) : 0;
     ps.forEach((a, i) => {
-      const x = x0 + i * pas, t0 = A.pousses[a.id], s = t0 == null ? 1 : doux((t - t0) / 1.1);
-      const w = Math.min(34, pas * .62);
-      dessinerPot(c, x, y, w, w * .78, potA, t);
-      plante(c, a.k, x, y - w * .66, Math.min(70, pas * 1.2), t, a.teinte, s) || terreEtPousse(c, x, y - w * .78, w, s, t, i + 2);
-      if (a.variante) { const sc = .6 + .4 * Math.sin(t * 3 + i); c.fillStyle = `rgba(255,224,110,${.9 * s})`; etoile(c, x + w * .45, y - w * .9, 4 * sc); }
+      const x = X(n > 1 ? xa + i * pas : 835), bas = Y(ETABLI[1] + 8), w = 34 * s, t0 = A.pousses[a.id], sg = t0 == null ? 1 : doux((t - t0) / 1.1);
+      c.fillStyle = "rgba(30,14,4,.35)"; c.beginPath(); c.ellipse(x + 2, bas + 1, w * .5, w * .16, 0, 0, 7); c.fill();
+      dessinerPot(c, x, bas, w, w * .78, potA, t);
+      plante(c, a.k, x, bas - w * .66, 62 * s, t + i, a.teinte, sg) || terreEtPousse(c, x, bas - w * .78, w, sg, t, i + 2);
+      if (a.variante) { const sc = .6 + .4 * Math.sin(t * 3 + i); c.fillStyle = `rgba(255,224,110,${.9 * sg})`; etoile(c, x + w * .45, bas - w * .9, 4 * sc); }
     });
+  }
+  // place d'une déco dans la scène (px du fond) : la sienne si elle a été posée ailleurs et tombe sur une zone libre,
+  // sinon une place prévue dans les allées et le bas de la serre (jamais sur un bac, la fontaine ou l'établi)
+  const PLACES = { d_lanterne: [772, 330], d_bocal: [898, 330], d_bonsai: [335, 490], d_champis: [1025, 505], d_nain: [1405, 510], d_fontaine: [835, 665], d_carillon: [662, 505] };
+  function zoneLibre(x, y) {
+    if (y < 175 && x > 540 && x < 1130) return false;
+    if (Math.hypot(x - FONTAINE[0], (y - FONTAINE[1]) * 1.1) < 125) return false;
+    for (const r of RANGS) for (const cx of COLS) if (x > cx - 25 && x < cx + BW + 25 && y > r - 10 && y < r + BH + 45) return false;
+    return x > 90 && x < 1580 && y > 150 && y < 880;
+  }
+  function sceneDeco(a) {
+    const d = placeDeco(a.id), def = art(a.id) || {};
+    const x = 130 + clamp(+d.x || 0, 0, 1) * 1420, y = 120 + clamp(+d.y || 0, 0, 1) * 680;
+    const parDefaut = Math.abs((+d.x || 0) - (+def.x || 0)) < .002 && Math.abs((+d.y || 0) - (+def.y || 0)) < .002;
+    if (!parDefaut && zoneLibre(x, y)) return [x, y];
+    return PLACES[a.id] || [x, y];
+  }
+  function deco(c, a, t) {
+    const [sx, sy] = sceneDeco(a), x = X(sx), y = Y(sy), s = E.s, col = a.couleur || "#ffd27a";
+    const im = IMGS[REPLI[a.id]];
+    c.fillStyle = "rgba(30,14,4,.3)"; c.beginPath(); c.ellipse(x + 3, y + 4, 26 * s, 9 * s, 0, 0, 7); c.fill();
+    if (im) { image(c, im, x, y - 26 * s, 70 * s, 1, a.id === "d_carillon" ? Math.sin(t * 1.6) * .08 : Math.sin(t * .8 + x) * .02); return; }
+    const v = .75 + .25 * Math.sin(t * 2 + x);
+    const g = c.createRadialGradient(x, y - 14 * s, 0, x, y - 14 * s, 70 * s); g.addColorStop(0, rgba(col, .55 * v)); g.addColorStop(1, rgba(col, 0));
+    c.fillStyle = g; c.beginPath(); c.arc(x, y - 14 * s, 70 * s, 0, 7); c.fill();
+    c.strokeStyle = T_D; c.lineWidth = 1.4;
+    if (a.id === "d_lanterne") {
+      c.fillStyle = "#7a4e26"; rond(c, x - 14 * s, y - 42 * s, 28 * s, 40 * s, 5 * s); c.fill(); c.stroke();
+      c.fillStyle = mix(col, "#fff4d6", .45 * v); rond(c, x - 9 * s, y - 35 * s, 18 * s, 27 * s, 3 * s); c.fill();
+      c.fillStyle = "#5a3618"; c.beginPath(); c.moveTo(x - 17 * s, y - 42 * s); c.lineTo(x, y - 54 * s); c.lineTo(x + 17 * s, y - 42 * s); c.closePath(); c.fill(); c.stroke();
+      c.strokeStyle = "#5a3618"; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y - 35 * s); c.lineTo(x, y - 8 * s); c.stroke();
+    } else if (a.id === "d_bocal") {
+      c.fillStyle = "rgba(190,230,240,.55)"; rond(c, x - 16 * s, y - 42 * s, 32 * s, 40 * s, 8 * s); c.fill(); c.stroke();
+      c.fillStyle = "#8a6a48"; c.fillRect(x - 12 * s, y - 46 * s, 24 * s, 6 * s);
+      for (let k = 0; k < 4; k++) { c.fillStyle = `rgba(255,240,150,${.5 + .5 * Math.sin(t * 3 + k * 2)})`; c.beginPath(); c.arc(x + Math.sin(t + k * 1.7) * 9 * s, y - 22 * s + Math.cos(t * 1.3 + k) * 10 * s, 2.4, 0, 7); c.fill(); }
+    } else if (a.id === "d_champis") {
+      [[-14, 0, 13], [8, 4, 10], [20, -6, 8]].forEach(([dx, dy, r]) => {
+        c.fillStyle = "#f3e6cc"; c.fillRect(x + (dx - r * .25) * s, y + (dy - r) * s, r * .5 * s, r * s);
+        c.fillStyle = "#d9483b"; c.beginPath(); c.ellipse(x + dx * s, y + (dy - r) * s, r * s, r * .7 * s, 0, 0, 7); c.fill(); c.stroke();
+        c.fillStyle = "#fff"; c.beginPath(); c.arc(x + (dx - r * .3) * s, y + (dy - r * 1.1) * s, r * .18 * s, 0, 7); c.fill();
+      });
+    } else if (a.id === "d_fontaine") {
+      c.fillStyle = "#cfc3ad"; c.beginPath(); c.ellipse(x, y - 8 * s, 30 * s, 18 * s, 0, 0, 7); c.fill(); c.stroke();
+      c.fillStyle = "#6cc3dd"; c.beginPath(); c.ellipse(x, y - 9 * s, 22 * s, 12 * s, 0, 0, 7); c.fill();
+      c.fillStyle = `rgba(255,255,255,${.5 * v})`; etoile(c, x - 6 * s, y - 12 * s, 3);
+    } else {
+      c.fillStyle = mix(col, "#ffffff", .3); c.beginPath(); c.arc(x, y - 14 * s, 12 * s, 0, 7); c.fill(); c.stroke();
+    }
+  }
+  function papillon(c, t, j) {
+    const s = E.s, r = hasard(j + 90), r2 = hasard(j + 95), sp = .18 + .12 * r;
+    const px = 300 + r * 1080 + Math.sin(t * sp + j * 2) * 240, py = 220 + r2 * 480 + Math.sin(t * sp * 1.4 + j) * 140 + Math.sin(t * 1.9 + j) * 10;
+    const vx = Math.cos(t * sp + j * 2) * sp * 240, x = X(px), y = Y(py), w = 44 * s, bat = .3 + .7 * Math.abs(Math.sin(t * 8 + j * 1.3));
+    c.fillStyle = "rgba(30,14,4,.14)"; c.beginPath(); c.ellipse(x + 10 * s, y + 26 * s, w * .3 * bat, w * .14, 0, 0, 7); c.fill();
+    image(c, IMGS["papillon" + (j % 3 + 1)], x, y, w, 1, vx * .004, bat);
+  }
+  function abeille(c, t, j, nb) {
+    const b = bac(nb > 0 ? (j * 3) % nb : 0) || { x: X(835), y: Y(455), w: 0, h: 0 }, s = E.s;
+    const a = t * (1.1 + .3 * hasard(j)) + j * 2, x = b.x + b.w / 2 + Math.cos(a) * (b.w * .45 + 10) + Math.sin(t * 5 + j) * 2, y = b.y + b.h * .4 + Math.sin(a * 1.3) * (b.h * .35) + Math.cos(t * 6 + j) * 2;
+    const u = Math.max(3.5, 9 * s), bat = Math.abs(Math.sin(t * 30 + j));
+    c.save(); c.translate(x, y); c.rotate(Math.cos(a) * .6);
+    c.fillStyle = `rgba(255,255,255,${.5 + .3 * bat})`; c.beginPath(); c.ellipse(-u * .3, -u * .7, u * .55, u * .35 * (.5 + bat), -.5, 0, 7); c.ellipse(u * .3, -u * .7, u * .55, u * .35 * (.5 + bat), .5, 0, 7); c.fill();
+    c.fillStyle = "#f6c234"; c.strokeStyle = T_D; c.lineWidth = 1; c.beginPath(); c.ellipse(0, 0, u * .9, u * .6, 0, 0, 7); c.fill(); c.stroke();
+    c.fillStyle = T_D; c.fillRect(-u * .2, -u * .55, u * .22, u * 1.1); c.fillRect(u * .3, -u * .5, u * .2, u);
+    c.restore();
   }
   function etoile(c, x, y, r) { c.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * .35 : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); c.fill(); }
 
@@ -651,37 +690,46 @@
     const scene = document.querySelector("#scene") || document.body;
     ov = el("div", "serre cache"); ov.id = "ecranSerre";
     ov.innerHTML = `<canvas class="serreFond"></canvas>
+      <div class="serreGrille serreBacs"></div>
       <div class="serreHaut">
         <button class="serreRetour" aria-label="Retour"><i></i></button>
         <div class="serreNom"><b></b><div class="serrePoints"></div><div class="serreBarre"><i></i></div></div>
       </div>
-      <div class="serrePanneau">
+      <div class="serreTiroir">
         <div class="serreTete">
+          <button class="serreFerme" aria-label="Fermer">${DES.croix}</button>
           <div class="serreOnglets">
-            <button data-o="jardin" aria-label="Jardin"><img src="img/p-souci.png" alt=""></button>
             <button data-o="bonus" aria-label="Bonus"><span class="goutte"></span></button>
             <button data-o="plantes" aria-label="Plantes"><img src="img/p-sarracenie.png" alt=""></button>
             <button data-o="deco" aria-label="Déco">${potIco()}</button>
           </div>
-          <div class="serreGraines"><span class="graine"></span><b>0</b></div>
         </div>
-        <div class="serreGrille"></div>
-        <p class="erreur serreErreur"></p>
+        <p class="serreTitre"></p>
+        <div class="serreGrille serreRayon"></div>
       </div>
+      <div class="serreDroite">
+        <div class="serreGraines"><span class="graine"></span><b>0</b></div>
+        <button class="serreBoutique" aria-label="Boutique"><span class="pot">${potIco()}</span><span class="txt">Boutique</span><i class="pret"></i></button>
+      </div>
+      <p class="erreur serreErreur"></p>
       <canvas class="serreFx"></canvas>`;
     scene.appendChild(ov);
     cv = ov.querySelector(".serreFond"); ctx = cv.getContext("2d");
     fx = ov.querySelector(".serreFx"); fctx = fx.getContext("2d");
     ov.querySelector(".serreRetour").onclick = fermer;
-    ov.querySelectorAll(".serreOnglets button").forEach(b => b.onclick = () => { Z.onglet = b.dataset.o; Z.semisPot = -1; erreur(""); majPanneau(); son("clic"); });
-    ov.querySelector(".serreGrille").addEventListener("click", (ev) => { const t = ev.target.closest(".tuile"); if (t) toucher(t); });
+    ov.querySelector(".serreBoutique").onclick = () => { Z.onglet = Z.rayon; Z.semisPot = -1; erreur(""); majPanneau(); son("clic"); };
+    ov.querySelector(".serreFerme").onclick = () => { fermerTiroir(); son("clic"); };
+    ov.querySelectorAll(".serreOnglets button").forEach(b => b.onclick = () => { Z.onglet = Z.rayon = b.dataset.o; Z.semisPot = -1; erreur(""); majPanneau(); son("clic"); });
+    ov.addEventListener("click", (ev) => { const t = ev.target.closest(".serreGrille .tuile"); if (t && ov.contains(t)) toucher(t); });
   }
+  function fermerTiroir() { Z.onglet = "jardin"; Z.semisPot = -1; erreur(""); majPanneau(); }
   function taille() {
     const s = document.querySelector("#scene") || document.body;
     const w = s.clientWidth || innerWidth, h = s.clientHeight || innerHeight, d = Math.min(2, devicePixelRatio || 1);
     if (w === cw && h === ch && d === dpr) return;
     cw = w; ch = h; dpr = d;
     [cv, fx].forEach(x => { x.width = Math.round(w * d); x.height = Math.round(h * d); x.style.width = w + "px"; x.style.height = h + "px"; });
+    majBacs();
   }
   function erreur(t) { const p = ov && ov.querySelector(".serreErreur"); if (p) p.textContent = t || ""; }
 
@@ -702,7 +750,7 @@
   }
   function fermer() {
     if (Z.ouvert) presence(true);
-    Z.ouvert = false; Z.semisPot = -1; if (ov) ov.classList.add("cache");
+    Z.ouvert = false; Z.semisPot = -1; Z.onglet = "jardin"; if (ov) ov.classList.add("cache");
     cancelAnimationFrame(raf); raf = 0; A.vols.length = 0; A.parts.length = 0;
     son("clic");
     rafraichir();   // prêt pour « Rejouer » avec les derniers déblocages
@@ -721,8 +769,8 @@
       if (!Z.ouvert) return;
       A.balai = 0; son("recompense");
       const nom = ov.querySelector(".serreNom"); nom.classList.remove("brille"); void nom.offsetWidth; nom.classList.add("brille");
-      const G = geometrie();
-      for (let i = 0; i < 26; i++) setTimeout(() => etincelles(G.cx + (Math.random() - .5) * G.gw, G.toit - Math.random() * G.rh, 2, ["#fff3b0", "#ffd27a", "#bff7c4"][i % 3]), i * 70);
+      echelle();
+      for (let i = 0; i < 26; i++) setTimeout(() => { const a = Math.random() * 6.28, r = (60 + Math.random() * 380) * E.s; etincelles(X(835) + Math.cos(a) * r * 1.6, Y(455) + Math.sin(a) * r, 2, ["#fff3b0", "#ffd27a", "#bff7c4"][i % 3]); }, i * 70);
     }, delai);
   }
   function boucle(ms) {
@@ -776,25 +824,22 @@
   function majPanneau() {
     if (!ov) return;
     majHaut();
-    ov.querySelectorAll(".serreOnglets button").forEach(b => { b.classList.toggle("actif", b.dataset.o === Z.onglet); if (b.dataset.o === "jardin") b.classList.toggle("cache", Z.jOff || !Z.jardin); });
-    if (Z.onglet === "jardin") { if (Z.jOff || !Z.jardin) Z.onglet = "bonus"; else return majGrilleJardin(); }
-    const e = Z.e || { graines: 0 }, liste = arts().filter(a => a.rayon === Z.onglet);
-    const cle = JSON.stringify([Z.onglet, e.v, e.graines, e.debloques, e.choix]);
-    const gr = ov.querySelector(".serreGrille");
-    if (gr.dataset.cle === cle) return;
-    gr.dataset.cle = cle;
-    gr.innerHTML = liste.map(a => {
-      const pos_ = possede(a), bloque = !pos_ && a.req && !a_(a.req), cher = !pos_ && (e.graines || 0) < a.cout;
-      const equipe = a.emplacement && choix(a.emplacement).id === a.id;
-      const cls = ["tuile", pos_ ? "possede" : "", bloque ? "bloque" : "", cher ? "cher" : "", equipe ? "equipe" : "", a.variante ? "variante" : "", a.effet && a.effet.graine ? "depart" : ""].join(" ");
-      const bas = pos_ ? (a.emplacement ? (equipe ? `<span class="ok">${DES.ok}</span>` : "") : `<span class="ok">${DES.ok}</span>`) : `<span class="prix"><span class="graine"></span>${a.cout}</span>`;
-      return `<button class="${cls}" data-id="${a.id}"><span class="vis">${visuel(a)}${bloque ? `<i class="cadenas"></i>` : ""}${a.variante ? `<i class="etoileV">${DES.etoile}</i>` : ""}</span><span class="nom">${a.nom}</span>${bas}</button>`;
-    }).join("");
+    if (Z.jOff || !Z.jardin) { if (Z.onglet === "jardin") Z.onglet = Z.rayon; Z.semisPot = -1; }
+    const ouvert = Z.semisPot >= 0 || Z.onglet !== "jardin", rayon = Z.onglet === "jardin" ? Z.rayon : Z.onglet;
+    ov.classList.toggle("tiroirOuvert", ouvert);
+    ov.classList.toggle("semis", Z.semisPot >= 0);
+    ov.querySelectorAll(".serreOnglets button").forEach(b => b.classList.toggle("actif", Z.semisPot < 0 && b.dataset.o === rayon));
+    const e = Z.e || {};
+    ov.querySelector(".serreBoutique").classList.toggle("achat", arts().some(a => a.cout && !a_(a.id) && (!a.req || a_(a.req)) && a.cout <= (e.graines || 0)));
+    majBacs();
+    majTiroir(rayon);
   }
-  // onglet « jardin » (rendu provisoire) : un pot par tuile, ou le choix du semis pour le pot touché
-  function majGrilleJardin() {
-    const e = Z.e || {}, gr = ov.querySelector(".serreGrille"), st = e.stade || 0;
-    const cle = JSON.stringify(["jardin", Z.semisPot, e.graines, st, (Z.jardin.pots || []).map(p => [p.k, Math.round((p.p || 0) * 50), Math.round((p.eau || 0) * 10), p.nu, p.taille]), e.choix]);
+  // le tiroir à droite : la boutique (bonus, plantes, déco) ou le choix du semis pour le bac touché
+  function majTiroir(rayon) {
+    const e = Z.e || { graines: 0 }, gr = ov.querySelector(".serreRayon"), st = e.stade || 0;
+    const titre = ov.querySelector(".serreTitre"), tt = Z.semisPot >= 0 ? "Que planter ?" : "";
+    if (titre.textContent !== tt) titre.textContent = tt;
+    const cle = JSON.stringify([Z.semisPot >= 0 ? "semis" : rayon, e.v, e.graines, st, e.debloques, e.choix]);
     if (gr.dataset.cle === cle) return;
     gr.dataset.cle = cle;
     if (Z.semisPot >= 0) {
@@ -804,18 +849,40 @@
       }).join("") + `<button class="tuile" data-semis=""><span class="vis"><span class="v">${DES.croix}</span></span><span class="nom">Retour</span></button>`;
       return;
     }
-    const potA = choix("pot"), soif = regJ().soif || .25;
-    gr.innerHTML = pots().map((p, i) => {
-      if (!p.k) return `<button class="tuile" data-pot="${i}"><span class="vis"><img class="v" src="${icoPot(potA)}" alt=""></span><span class="nom">+</span></button>`;
-      const s = semi(p.k) || { nom: p.k }, mure = p.p >= 1, etat = p.nu ? DES.escargot : p.eau < soif ? DES.goutte : p.taille ? DES.ciseaux : mure ? DES.ok : Math.round(p.p * 100) + " %";
-      return `<button class="tuile ${mure ? "possede" : ""}" data-pot="${i}"><span class="vis"><img class="v" src="img/p-${p.k}.png" alt="" style="transform:scale(${(.35 + .65 * Math.min(1, p.p)).toFixed(2)})"></span><span class="nom">${s.nom}</span><span class="prix">${etat}</span></button>`;
+    gr.innerHTML = arts().filter(a => a.rayon === rayon).map(a => {
+      const pos_ = possede(a), bloque = !pos_ && a.req && !a_(a.req), cher = !pos_ && (e.graines || 0) < a.cout;
+      const equipe = a.emplacement && choix(a.emplacement).id === a.id;
+      const cls = ["tuile", pos_ ? "possede" : "", bloque ? "bloque" : "", cher ? "cher" : "", equipe ? "equipe" : "", a.variante ? "variante" : "", a.effet && a.effet.graine ? "depart" : ""].join(" ");
+      const bas = pos_ ? (a.emplacement ? (equipe ? `<span class="ok">${DES.ok}</span>` : "") : `<span class="ok">${DES.ok}</span>`) : `<span class="prix"><span class="graine"></span>${a.cout}</span>`;
+      return `<button class="${cls}" data-id="${a.id}"><span class="vis">${visuel(a)}${bloque ? `<i class="cadenas"></i>` : ""}${a.variante ? `<i class="etoileV">${DES.etoile}</i>` : ""}</span><span class="nom">${a.nom}</span>${bas}</button>`;
     }).join("");
   }
+  // les bacs : zones à toucher posées sur les bacs dessinés (le dessin est dans dessinerBac), avec un petit badge d'état
+  function majBacs() {
+    const gr = ov && ov.querySelector(".serreBacs"); if (!gr) return;
+    const ps = (Z.jOff || !Z.jardin) ? [] : pots(), soif = regJ().soif || .25;
+    const cle = JSON.stringify([cw, ch, Z.semisPot, ps.map(p => [p.k, Math.round((p.p || 0) * 50), (p.eau || 0) < soif, p.nu, p.taille])]);
+    if (gr.dataset.cle === cle) return;
+    gr.dataset.cle = cle;
+    echelle();
+    const px = (b) => `left:${b.x.toFixed(1)}px;top:${b.y.toFixed(1)}px;width:${b.w.toFixed(1)}px;height:${b.h.toFixed(1)}px`;
+    let h = ps.map((p, i) => {
+      const b = bac(i); if (!b) return "";
+      const vise = Z.semisPot === i ? " vise" : "";
+      if (!p.k) return `<button class="tuile bac vide${vise}" data-pot="${i}" style="${px(b)}" aria-label="Bac vide : planter"><span class="etat">+</span></button>`;
+      const s = semi(p.k) || { nom: p.k }, mure = p.p >= 1;
+      const cls = p.nu ? "nu" : p.eau < soif ? "soif" : p.taille ? "taille" : mure ? "mure possede" : "pousse";
+      const etat = p.nu ? DES.escargot : p.eau < soif ? DES.goutte : p.taille ? DES.ciseaux : mure ? DES.ok : Math.round(p.p * 100) + " %";
+      return `<button class="tuile bac ${cls}${vise}" data-pot="${i}" style="${px(b)}" aria-label="${s.nom}"><span class="etat">${etat}</span></button>`;
+    }).join("");
+    if (ps.length && ps.length < ORDRE.length - 1) { const b = bac(ps.length); h += `<div class="bac verrou" style="${px(b)}"><i class="cadenas"></i></div>`; }
+    gr.innerHTML = h;
+  }
   async function toucher(t) {
-    if (t.dataset.pot != null) { if (!Z.occupe) { Z.occupe = true; await toucherPot(+t.dataset.pot); Z.occupe = false; } return; }
+    if (t.dataset.pot != null) { if (Z.onglet !== "jardin" && Z.semisPot < 0) { Z.onglet = "jardin"; majPanneau(); } if (!Z.occupe) { Z.occupe = true; await toucherPot(+t.dataset.pot); Z.occupe = false; } return; }
     if (t.dataset.semis != null) {
       const k = t.dataset.semis; if (Z.occupe) return;
-      if (!k) { Z.semisPot = -1; majPanneau(); return; }
+      if (!k) { fermerTiroir(); return; }
       Z.occupe = true; await semer(Z.semisPot, k); Z.occupe = false; return;
     }
     const a = art(t.dataset.id); if (!a || Z.occupe) return;
@@ -833,7 +900,7 @@
       const avant = (Z.e && Z.e.stade) || 0;
       await api("/debloquer", { id: a.id });
       son("planter"); vibrer(30);
-      const G = geometrie(), cible = a.rayon === "plantes" ? [G.ZW * .5, ch - 40] : [G.cx, G.toit];
+      echelle(); const cible = a.rayon === "plantes" ? [X(ETABLI[0]), Y(ETABLI[1])] : [X(FONTAINE[0]), Y(FONTAINE[1])];
       for (let i = 0; i < 7; i++) A.vols.push({ x0: gx, y0: gy, x1: x, y1: y, h: 30, d: i * .05, dur: .45, t: 0 });
       for (let i = 0; i < 6; i++) A.vols.push({ x0: x, y0: y, x1: cible[0] + (Math.random() - .5) * 60, y1: cible[1] + (Math.random() - .5) * 20, h: 70, d: .5 + i * .06, dur: .7, t: 0 });
       if (a.rayon === "plantes") A.pousses[a.id] = (Z.t || 0) + 1.1;
@@ -880,7 +947,7 @@
   // accès pour les tests automatiques
   window.__serre = {
     get e() { return Z.e; }, get dispo() { return Z.dispo; }, get ouvert() { return Z.ouvert; }, get anim() { return { sf: A.sf, cible: A.cible, fill: A.fill, balai: A.balai }; },
-    rafraichir, ouvrir, fermer, onglet: (o) => { Z.onglet = o; majPanneau(); },
+    rafraichir, ouvrir, fermer, onglet: (o) => { if (o === "jardin") { fermerTiroir(); return; } Z.onglet = Z.rayon = o; Z.semisPot = -1; majPanneau(); },
     toucher: (id) => { const t = ov && ov.querySelector(`.tuile[data-id="${id}"]`); return t ? toucher(t) : Promise.resolve(); },
     get jardin() { return Z.jardin; }, get moi() { return MOI; }, get autres() { return autres(); }, get journal() { return journal.slice(); }, get outilCourant() { return Z.outil; }, get semisPot() { return Z.semisPot; },
     outil: (o) => { Z.outil = ["main", "arrosoir", "secateur"].includes(o) ? o : "main"; },
