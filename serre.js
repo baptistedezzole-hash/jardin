@@ -66,7 +66,7 @@
     Z.e = e; Z.dispo = true;
     try { localStorage.setItem(CLE_ETAT, JSON.stringify(e)); } catch (x) {}
     if (e.jardin) majJardin(e.jardin);   // présence et fil changent sans que « v » bouge : toujours traités
-    if (!avant || avant.v !== e.v) { majBouton(); if (Z.ouvert) { majPanneau(); nouveauStade(); } }
+    if (!avant || avant.v !== e.v) { majBouton(); if (Z.ouvert) { majPanneau(); nouveauStade(); setTimeout(() => { suiteRevele(false); majBadge(); }, 400); } }
     else if (Z.ouvert && Z.onglet === "jardin") majPanneau();
   }
   async function rafraichir() {
@@ -101,7 +101,25 @@
       if (f.palier && PLANTES[f.palier]) s.rg.pal[f.palier] = Math.max(s.rg.pal[f.palier] || 0, 1);
     });
     nectar += bonusJardin();   // plantes mûres et arrosées de la serre (plafonné côté serveur)
+    // 07/12 : plantes nées dans la serre (formes rares, déjà étoilées) et améliorations choisies à leur maturité
+    const am = e.amel || {}, venues = [];
+    Object.entries(am.formes || {}).forEach(([k, pal]) => {
+      if (!PLANTES[k]) return;
+      if (!s.deb.includes(k)) s.deb.push(k);
+      if (k !== "tournesol") s.rg.pal[k] = Math.max(s.rg.pal[k] || 0, clamp(pal | 0, 1, 3));
+      const f = forme(k); venues.push(f.nom + " " + "★".repeat(k === "tournesol" ? 1 : clamp(pal | 0, 1, 3)));
+    });
+    nectar += am.nectar || 0; coeurs += am.coeurs || 0;
     s.nectar += nectar; s.coeurs += coeurs; s.rg.offerte = relance;
+    s.serreVenues = venues;
+    if (venues.length) setTimeout(() => {
+      try { if (typeof S !== "undefined" && S === s && typeof ev === "function") ev("bandeau", { txt: "De la serre : " + venues.join(", "), petit: true }); } catch (x) {}
+    }, 1600);
+  }
+  // forme rare d'une espèce (née dans la serre) : nom, teinte, texte
+  function forme(k) {
+    const f = ((Z.cat && Z.cat.formes) || []).find(x => x.k === k);
+    return f || { k, nom: (semi(k) || { nom: k }).nom, teinte: "", texte: "" };
   }
 
   // ------------------------------------------------------------ jardin vivant : données et soins à deux
@@ -190,6 +208,7 @@
     if (p.nu) return chasser(i);
     if (p.taille) return tailler(i);
     if (p.p < 1 || p.eau < (regJ().soif || .25) + .3) return arroser(i);
+    const d = dons().find(x => x.k === p.k); if (d && !R.ouvert) { R.tard = false; montrerDon(d); return Promise.resolve(true); }   // mûre avec un don à choisir
     son("touche"); secouer(i, "neuve"); return Promise.resolve(true);   // mûre et désaltérée : elle se balance au toucher
   }
   // présence : l'autre voit où on touche (toutes les 600 ms quand la serre est ouverte)
@@ -684,6 +703,106 @@
     return [x, y];
   }
 
+  // ------------------------------------------------------------ 07/12 : une plante mûrit -> nouvelle plante révélée, puis son don au choix
+  // Première maturité d'une espèce : grande révélation (forme rare de la serre, image teintée, étincelles, son).
+  // Chaque maturité : un don à choisir (plus forte ★ / nectar au départ / un cœur de plus), partagé à deux.
+  const CLE_VUES = "jardin-serre-formes-vues";
+  const R = { ouvert: false, mode: "", k: "", pid: "", tard: false };
+  function vues() { try { const v = JSON.parse(localStorage.getItem(CLE_VUES) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+  function marquerVue(k) { const v = vues(); if (!v.includes(k)) { v.push(k); try { localStorage.setItem(CLE_VUES, JSON.stringify(v)); } catch (e) {} } }
+  const aRevele = () => { const es = (Z.e && Z.e.especes) || {}, v = vues(); return Object.keys(es).filter(k => !v.includes(k)).sort((a, b) => es[a] - es[b]); };
+  const dons = () => (Z.e && Z.e.aChoisir) || [];
+  function etoiles(n) { return `<span class="rvEt">${"★".repeat(n)}<i>${"★".repeat(Math.max(0, 3 - n))}</i></span>`; }
+  function palForme(k) { const f = (Z.e && Z.e.amel && Z.e.amel.formes) || {}; return k === "tournesol" ? 1 : clamp((f[k] | 0) || 1, 1, 3); }
+  function imgForme(k, cls) { const f = forme(k); return `<img class="${cls}" src="img/p-${k}.png" alt="" style="${f.teinte ? "filter:" + f.teinte : ""}">`; }
+  // à appeler quand l'état change ou à l'ouverture : montre ce qui attend (révélation d'abord, puis dons)
+  function suiteRevele(force) {
+    if (!Z.ouvert || !ov || R.ouvert) return;
+    const nv = aRevele();
+    if (nv.length) { montrerRevele(nv[0]); return; }
+    if (R.tard && !force) return;
+    const d = dons()[0];
+    if (d) montrerDon(d);
+  }
+  function calque() {
+    let r = ov.querySelector(".serreRevele");
+    if (!r) {
+      r = el("div", "serreRevele cache"); ov.insertBefore(r, ov.querySelector(".serreFx"));
+      r.addEventListener("click", (ev) => {
+        const b = ev.target.closest("button"); if (!b || !r.contains(b)) return;
+        if (b.dataset.don) choisirDon(b); else if (b.dataset.suite != null) apresRevele(); else if (b.dataset.tard != null) { R.tard = true; cacherRevele(); son("clic"); }
+      });
+    }
+    return r;
+  }
+  function cacherRevele() { const r = ov && ov.querySelector(".serreRevele"); if (r) { r.classList.add("cache"); r.innerHTML = ""; } R.ouvert = false; R.mode = ""; majBadge(); }
+  function montrerRevele(k) {
+    const r = calque(), f = forme(k), pal = palForme(k);
+    R.ouvert = true; R.mode = "revele"; R.k = k; marquerVue(k);
+    r.className = "serreRevele revele";
+    r.innerHTML = `<div class="rvRayons"></div>
+      <div class="rvCarte">
+        <p class="rvSur">Nouvelle plante</p>
+        <div class="rvVis">${imgForme(k, "rvImg")}</div>
+        <h2 class="rvNom">${f.nom}</h2>
+        ${k === "tournesol" ? "" : etoiles(pal)}
+        <p class="rvTexte">${f.texte || ""}</p>
+        <p class="rvPetit">Seulement dans la serre. Elle vous attend au début de chaque partie.</p>
+        <button class="rvBt" data-suite>Génial !</button>
+      </div>`;
+    son("recompense"); vibrer([30, 60, 30, 60, 80]);
+    // gerbe d'étincelles autour de la plante, en trois vagues
+    const jet = (n) => { const v = r.querySelector(".rvVis"); if (!v || !R.ouvert) return; const [x, y] = pos(v); ["#ffe39a", "#bff7c4", "#ff8fb1", "#ffffff"].forEach(c => etincelles(x, y, n, c)); };
+    setTimeout(() => jet(9), 250); setTimeout(() => jet(6), 700); setTimeout(() => jet(5), 1200);
+  }
+  function apresRevele() {
+    son("clic");
+    const k = R.k; cacherRevele();
+    const nv = aRevele(); if (nv.length) { setTimeout(() => montrerRevele(nv[0]), 150); return; }
+    const d = dons().find(x => x.k === k) || dons()[0];
+    if (d) setTimeout(() => montrerDon(d), 150);
+  }
+  const DONS = {
+    force: (k) => ({ titre: "Plus forte", vis: `<span class="rvDonVis">${imgForme(k, "rvMini")}</span>`, txt: `${etoiles(palForme(k))}<span class="rvFl">›</span>${etoiles(Math.min(3, palForme(k) + 1))}` }),
+    nectar: () => ({ titre: "Nectar au départ", vis: `<span class="rvDonVis"><span class="goutte rvGoutte"></span></span>`, txt: `<b>+15</b> à chaque partie` }),
+    coeur: () => ({ titre: "Un cœur de plus", vis: `<span class="rvDonVis rvCoeur">${DES.coeur}</span>`, txt: `<b>+1</b> à chaque partie` }),
+  };
+  function montrerDon(d) {
+    const r = calque(), f = forme(d.k);
+    R.ouvert = true; R.mode = "don"; R.k = d.k; R.pid = d.pid;
+    r.className = "serreRevele don";
+    const cartes = ["force", "nectar", "coeur"].filter(c => c !== "force" || d.k !== "tournesol").map(c => {
+      const ok = d.options.includes(c), x = DONS[c](d.k);
+      return `<button class="rvDon ${ok ? "" : "max"}" data-don="${c}" ${ok ? "" : "disabled"}>${x.vis}<span class="rvDonT">${x.titre}</span><span class="rvDonB">${ok ? x.txt : "Au maximum"}</span></button>`;
+    }).join("");
+    r.innerHTML = `<div class="rvCarte large">
+        <div class="rvTeteDon">${imgForme(d.k, "rvPetiteImg")}<div><p class="rvSur">${f.nom} est mûre</p><h2 class="rvNom petit">Choisissez son don</h2></div></div>
+        <div class="rvDons">${cartes}</div>
+        <button class="rvTard" data-tard>Plus tard</button>
+      </div>`;
+    son("touche");
+  }
+  async function choisirDon(b) {
+    if (Z.occupe || R.mode !== "don") return;
+    Z.occupe = true;
+    const c = b.dataset.don, [x, y] = pos(b), pid = R.pid;
+    try {
+      await api("/ameliorer", { pid, c, qui: MOI });
+      b.classList.add("pris"); son("recompense"); vibrer([25, 40, 60]);
+      ["#ffe39a", "#bff7c4", c === "coeur" ? "#ff8fb1" : "#8fd3ff"].forEach(k => etincelles(x, y, 8, k));
+      await new Promise(f => setTimeout(f, 650));
+    } catch (e) { erreur(e.message || "Pas possible pour l'instant."); }
+    Z.occupe = false;
+    cacherRevele(); R.tard = false;
+    setTimeout(() => suiteRevele(true), 200);
+  }
+  function majBadge() {
+    const n = dons().length + aRevele().length;
+    if (bt) bt.classList.toggle("don", n > 0);
+    const nm = ov && ov.querySelector(".serreDon");
+    if (nm) nm.classList.toggle("cache", !(n > 0 && !R.ouvert && Z.ouvert));
+  }
+
   // ------------------------------------------------------------ écran de la serre
   function construire() {
     if (ov) return;
@@ -710,6 +829,7 @@
       <div class="serreDroite">
         <div class="serreGraines"><span class="graine"></span><b>0</b></div>
         <button class="serreBoutique" aria-label="Boutique"><span class="pot">${potIco()}</span><span class="txt">Boutique</span><i class="pret"></i></button>
+        <button class="serreDon cache" aria-label="Don à choisir"><i class="rvEtoile">${DES.etoile}</i><span class="txt">Un don</span></button>
       </div>
       <p class="erreur serreErreur"></p>
       <canvas class="serreFx"></canvas>`;
@@ -718,6 +838,7 @@
     fx = ov.querySelector(".serreFx"); fctx = fx.getContext("2d");
     ov.querySelector(".serreRetour").onclick = fermer;
     ov.querySelector(".serreBoutique").onclick = () => { Z.onglet = Z.rayon; Z.semisPot = -1; erreur(""); majPanneau(); son("clic"); };
+    ov.querySelector(".serreDon").onclick = () => { R.tard = false; suiteRevele(true); majBadge(); son("clic"); };
     ov.querySelector(".serreFerme").onclick = () => { fermerTiroir(); son("clic"); };
     ov.querySelectorAll(".serreOnglets button").forEach(b => b.onclick = () => { Z.onglet = Z.rayon = b.dataset.o; Z.semisPot = -1; erreur(""); majPanneau(); son("clic"); });
     ov.addEventListener("click", (ev) => { const t = ev.target.closest(".serreGrille .tuile"); if (t && ov.contains(t)) toucher(t); });
@@ -747,9 +868,11 @@
     cancelAnimationFrame(raf); tPrec = 0; raf = requestAnimationFrame(boucle);
     rafraichir();
     son("clic");
+    R.tard = false; setTimeout(() => { suiteRevele(false); majBadge(); }, vu < st ? 2600 : 700);
   }
   function fermer() {
     if (Z.ouvert) presence(true);
+    cacherRevele();
     Z.ouvert = false; Z.semisPot = -1; Z.onglet = "jardin"; if (ov) ov.classList.add("cache");
     cancelAnimationFrame(raf); raf = 0; A.vols.length = 0; A.parts.length = 0;
     son("clic");
@@ -929,6 +1052,7 @@
     const e = Z.e || {}; bt.querySelector("b").textContent = e.graines || 0;
     const achat = arts().some(a => a.cout && !a_(a.id) && (!a.req || a_(a.req)) && a.cout <= (e.graines || 0));
     bt.classList.toggle("achat", achat);
+    majBadge();
   }
 
   // synchro douce : serre ouverte toutes les 2,5 s, écran titre / fin toutes les 8 s, rien pendant la partie
@@ -952,6 +1076,10 @@
     get jardin() { return Z.jardin; }, get moi() { return MOI; }, get autres() { return autres(); }, get journal() { return journal.slice(); }, get outilCourant() { return Z.outil; }, get semisPot() { return Z.semisPot; },
     outil: (o) => { Z.outil = ["main", "arrosoir", "secateur"].includes(o) ? o : "main"; },
     toucherPot, semer, arroser, tailler, chasser, poser, placeDeco, presence, bonus: bonusJardin,
+    get revele() { return { ouvert: R.ouvert, mode: R.mode, k: R.k, pid: R.pid, aRevele: aRevele(), dons: dons() }; },
+    don: (c) => { const b = ov && ov.querySelector(`.rvDon[data-don="${c}"]`); return b && !b.disabled ? choisirDon(b) : Promise.resolve(false); },
+    suite: () => apresRevele(), plusTard: () => { R.tard = true; cacherRevele(); }, montrer: () => suiteRevele(true), forme,
+    oublierVues: () => { try { localStorage.removeItem(CLE_VUES); } catch (e) {} },
     finirAnim: () => { A.sf = A.cible; A.attente = 0; A.fill = cibleFill(); Object.keys(A.pousses).forEach(k => A.pousses[k] = -9); },
   };
   charger();

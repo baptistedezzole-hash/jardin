@@ -21,6 +21,9 @@
 //                                            //   puis la progression la plus avancée gagne (max de p, eau, ta, duo, ar ; ch le plus grand
 //                                            //   décide du nuisible). Deux plantes sur le même pot : la plus ancienne garde le pot,
 //                                            //   l'autre va au pot libre suivant (ou est remboursée s'il n'y en a pas).
+//     mur:    { "<pid>": { k, t } },         // 07/12 : plantes arrivées à maturité (notées une fois). La 1re maturité d'une espèce
+//                                            //   débloque sa FORME DE SERRE (plante plus forte, présente dès la vague 1). Fusion : union, plus petit t.
+//     amel:   { "<pid>": { c, k, t } },      // 07/12 : amélioration CHOISIE pour une maturité : c = force | nectar | coeur. Fusion : plus petit t.
 //   }
 // Valeurs CALCULÉES (jamais stockées, donc jamais en conflit) :
 //   total = somme des n ; parties = somme des p ; victoires = somme des w ;
@@ -47,7 +50,12 @@
   let CAT = { stades: [{ min: 0, nom: "Petite serre" }], articles: [] };
   let DEC = 0;                       // secondes ajoutées à l'horloge (tests seulement : route « temps »)
   const now = () => Date.now() / 1000 + DEC;
-  const vide = () => ({ f: 1, gains: {}, deb: {}, choix: {}, deco: {}, plants: {} });
+  const vide = () => ({ f: 1, gains: {}, deb: {}, choix: {}, deco: {}, plants: {}, mur: {}, amel: {} });
+  const CHAMPS = ["gains", "deb", "choix", "deco", "plants", "mur", "amel"];
+  // 07/12 : la serre rend plus forte. Plafonds des améliorations choisies à chaque maturité.
+  const AMEL = { force_max: 3, coeurs_max: 3, nectar: 15, nectar_max: 90 };
+  // pousse gagnée en jouant une partie (heures de pousse, plantes arrosées ; moitié si le pot est sec)
+  const POUSSE_PARTIE = { defaite: 0.5, victoire: 1 };
   let L = lire();
   const PRES = {};                   // qui -> { x, y, o, c, t, vu } (en mémoire)
   const FIL = []; let FILN = 0;      // dernières actions (les siennes et celles de l'autre)
@@ -69,7 +77,7 @@
   function propre(d) {
     const e = vide();
     if (!d || typeof d !== "object") return e;
-    for (const k of ["gains", "deb", "choix", "deco", "plants"]) if (d[k] && typeof d[k] === "object" && !Array.isArray(d[k])) e[k] = d[k];
+    for (const k of CHAMPS) if (d[k] && typeof d[k] === "object" && !Array.isArray(d[k])) e[k] = d[k];
     return e;
   }
   function ecrire() { try { localStorage.setItem(CLE, JSON.stringify(L)); } catch (e) {} }
@@ -160,9 +168,45 @@
     return c;
   }
   function decoPublic() { const d = {}; for (const [k, v] of Object.entries(L.deco)) if (v) d[k] = { x: v.x, y: v.y }; return d; }
+  // 07/12 : plantes mûres notées (une seule fois) ; espèces déjà mûries ; améliorations choisies et leur total
+  function noterMures(t) {
+    let n = 0;
+    potsA(t).forEach(p => { if (p && (p.p || 0) >= 1 && !L.mur[p.pid]) { L.mur[p.pid] = { k: p.k, t: Math.round(t) }; n++; } });
+    if (n) { ecrire(); envoyerEtat(false); }
+  }
+  function especes() {
+    const e = {};
+    for (const m of Object.values(L.mur)) if (m && m.k && (!(m.k in e) || +m.t < e[m.k])) e[m.k] = +m.t || 0;
+    return e;
+  }
+  function bonusAmel() {
+    const pal = {}; let nectar = 0, coeurs = 0;
+    for (const a of Object.values(L.amel)) {
+      if (!a) continue;
+      if (a.c === "force" && a.k) pal[a.k] = (pal[a.k] || 0) + 1;
+      else if (a.c === "nectar") nectar += AMEL.nectar;
+      else if (a.c === "coeur") coeurs++;
+    }
+    const es = especes(), formes = {};
+    for (const k of Object.keys(es)) formes[k] = Math.min(AMEL.force_max, 1 + (k === "tournesol" ? 0 : (pal[k] || 0)));
+    return { formes, nectar: Math.min(AMEL.nectar_max, nectar), coeurs: Math.min(AMEL.coeurs_max, coeurs) };
+  }
+  // ce qu'on peut encore choisir pour la plante pid (k = espèce)
+  function options(k) {
+    const b = bonusAmel(), o = [];
+    if (k !== "tournesol" && (b.formes[k] || 1) < AMEL.force_max) o.push("force");
+    if (b.nectar < AMEL.nectar_max) o.push("nectar");
+    if (b.coeurs < AMEL.coeurs_max) o.push("coeur");
+    return o;
+  }
+  function aChoisir() {
+    return Object.keys(L.mur).filter(pid => !L.amel[pid] && L.mur[pid] && L.mur[pid].k).sort((a, b) => (L.mur[a].t - L.mur[b].t) || (a < b ? -1 : 1))
+      .map(pid => ({ pid, k: L.mur[pid].k, options: options(L.mur[pid].k) })).filter(x => x.options.length);
+  }
   function etat() {
+    noterMures(now());
     const c = comptes();
-    return { v: empreinte(), graines: graines(), total: c.total, parties: c.parties, victoires: c.victoires, debloques: debloques(),
+    return { mures: Object.keys(L.mur).length, especes: especes(), aChoisir: aChoisir(), amel: bonusAmel(), v: empreinte(), graines: graines(), total: c.total, parties: c.parties, victoires: c.victoires, debloques: debloques(),
       choix: choixPublic(), deco: decoPublic(), fleuries: potsA(now()).filter(p => p && (p.p || 0) >= 1).length,
       score: score(), stade: stade(), jardin: jardinPublic(), local: true };
   }
@@ -173,7 +217,9 @@
     const c = Object.keys(L.choix).sort().map(k => k + ":" + L.choix[k].id + "@" + L.choix[k].t);
     const o = Object.keys(L.deco).sort().map(k => k + ":" + L.deco[k].x + "," + L.deco[k].y + "@" + L.deco[k].t);
     const p = Object.keys(L.plants).sort().map(k => { const x = L.plants[k]; return [k, x.k, x.pot, x.t0, x.ta, x.ch || 0, x.duo || 0, x.ar || 0].join(","); });
-    const s = [g, d, c, o, p].map(a => a.join(";")).join("|");
+    const mu = Object.keys(L.mur).sort().map(k => k + ":" + L.mur[k].k + "@" + L.mur[k].t);
+    const am = Object.keys(L.amel).sort().map(k => k + ":" + L.amel[k].c + "@" + L.amel[k].t);
+    const s = [g, d, c, o, p].map(a => a.join(";")).join("|") + (mu.length || am.length ? "|" + mu.join(";") + "|" + am.join(";") : "");
     let h = 2166136261;
     for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
     return h;
@@ -208,6 +254,8 @@
       r.m = M; r.pot = Math.min(A.pot | 0, B.pot | 0); r.t0 = Math.min(+A.t0, +B.t0);
       L.plants[k] = r;
     }
+    for (const [k, v] of Object.entries(x.mur)) if (v && v.k && (!L.mur[k] || +v.t < +L.mur[k].t)) L.mur[k] = { k: String(v.k), t: +v.t || 0 };
+    for (const [k, v] of Object.entries(x.amel)) if (v && v.c && (!L.amel[k] || +v.t < +L.amel[k].t)) L.amel[k] = { c: String(v.c), k: String(v.k || ""), t: +v.t || 0 };
     const change = empreinte() !== avant;
     if (change) ecrire();
     if (envoyerApres) envoyerEtat(false);
@@ -245,8 +293,29 @@
     let n = 5 + 2 * (gagne ? 10 : vague - 1); if (gagne) n += 10 + 2 * coeurs; n = Math.min(MAX_GAIN, n);
     if (L.gains[partie]) return { ok: true, n: L.gains[partie].n, deja: true, etat: etat() };
     L.gains[partie] = { n, p: 1, w: gagne ? 1 : 0, t: Math.round(now()) };
+    pousserParPartie(gagne);
     ecrire(); envoyerEtat(true); prevenir();
     return { ok: true, n, etat: etat() };
+  }
+  // 07/12 : jouer fait pousser la serre (en plus du temps réel) : chaque plante gagne des heures de pousse
+  function pousserParPartie(gagne) {
+    const t = now(), h = gagne ? POUSSE_PARTIE.victoire : POUSSE_PARTIE.defaite;
+    potsA(t).forEach(p => {
+      if (!p || (p.p || 0) >= 1 || p.nu) return;
+      const duree = Math.max(0.05, +((semis()[p.k] || {}).heures || 3));
+      p.p = Math.min(1, (p.p || 0) + h * ((p.eau || 0) > 0 ? 1 : reg().soif * 2) / duree);
+      garder(p, t);
+    });
+    noterMures(t);
+  }
+  // 07/12 : choisir l'amélioration d'une plante mûre (une fois par plante)
+  function ameliorer(c) {
+    const pid = String(c.pid || ""), ch = String(c.c || ""), m = L.mur[pid];
+    if (!m) erreur("Cette plante n'est pas encore mûre.", 409);
+    if (L.amel[pid]) erreur("Déjà choisi.", 409);
+    if (!options(m.k).includes(ch)) erreur("Ce bonus est déjà au maximum.", 409);
+    L.amel[pid] = { c: ch, k: m.k, t: Math.round(now()) };
+    return fini(qui(c), "ameliorer", null, { k: m.k, id: ch });
   }
   function debloquer(c) {
     const i = String(c.id || ""), a = arts()[i];
@@ -343,7 +412,7 @@
     return { ok: true, etat: etat() };
   }
   const ROUTES = { "/gain": gagnerPartie, "/debloquer": debloquer, "/choisir": choisir, "/planter": planter, "/arroser": arroser,
-    "/tailler": tailler, "/chasser": chasser, "/poser": poser, "/presence": presence, "/temps": temps };
+    "/tailler": tailler, "/chasser": chasser, "/poser": poser, "/presence": presence, "/temps": temps, "/ameliorer": ameliorer };
 
   // réponse au format de l'ancien serveur ; une erreur porte .code (400 / 404 / 409) et .etat
   async function requete(chemin, corps) {

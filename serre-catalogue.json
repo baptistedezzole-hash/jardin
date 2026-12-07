@@ -448,5 +448,62 @@
         "nectar": 16
       }
     }
+  ],
+  "_note_formes": "07/12 : formes de serre. La 1re fois qu'une espèce arrive à maturité dans la serre, sa forme est débloquée : à chaque partie, elle est là dès la vague 1, déjà renforcée (palier 1, +1 par choix « Plus forte », jusqu'à 3). On ne l'obtient QUE par la serre. À chaque plante mûre, on choisit une amélioration : Plus forte, Nectar +15 au départ (90 au plus), ou Un cœur de plus (3 au plus).",
+  "formes": [
+    {
+      "k": "souci",
+      "nom": "Souci d'or",
+      "teinte": "hue-rotate(-10deg) saturate(1.7) brightness(1.12)",
+      "texte": "Ses soins remettent vos plantes sur pied bien plus vite."
+    },
+    {
+      "k": "lavande",
+      "nom": "Lavande des brumes",
+      "teinte": "hue-rotate(20deg) saturate(1.5) brightness(1.08)",
+      "texte": "Son parfum ralentit les monstres bien plus longtemps."
+    },
+    {
+      "k": "tournesol",
+      "nom": "Tournesol solaire",
+      "teinte": "hue-rotate(-14deg) saturate(1.8) brightness(1.12)",
+      "texte": "Plus de nectar, dès le début de chaque partie."
+    },
+    {
+      "k": "drosera",
+      "nom": "Drosera rubis",
+      "teinte": "hue-rotate(-25deg) saturate(1.8) brightness(1.05)",
+      "texte": "Ses gouttes collent et blessent bien plus fort."
+    },
+    {
+      "k": "chardon",
+      "nom": "Chardon d'acier",
+      "teinte": "saturate(.35) brightness(1.18) contrast(1.15)",
+      "texte": "Ses épines percent même les monstres les plus durs."
+    },
+    {
+      "k": "dionee",
+      "nom": "Dionée impériale",
+      "teinte": "hue-rotate(-75deg) saturate(1.7) brightness(1.05)",
+      "texte": "Elle croque les gros monstres en un rien de temps."
+    },
+    {
+      "k": "sarracenie",
+      "nom": "Sarracénie de nuit",
+      "teinte": "hue-rotate(230deg) saturate(1.4) brightness(.95)",
+      "texte": "Ses tirs frappent bien plus fort, dès la première vague."
+    },
+    {
+      "k": "nepenthes",
+      "nom": "Népenthès ancien",
+      "teinte": "hue-rotate(160deg) saturate(1.3) brightness(1.05)",
+      "texte": "Ses jets d'acide fondent les boss."
+    },
+    {
+      "k": "rose",
+      "nom": "Rose de lune",
+      "teinte": "saturate(.2) brightness(1.3) contrast(1.05)",
+      "texte": "Un mur que même le Grand Limaçon ne passe pas."
+    }
   ]
 }
