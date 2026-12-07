@@ -19,6 +19,9 @@
 //
 // ?accueil=0 : ancien écran titre (tests automatiques d'avant). window.__accueil : accès pour les tests.
 "use strict";
+// Version du jeu, affichée en petit en bas à droite de la serre-accueil. Écrite par outils\jardin_publier.py à la publication
+// (même valeur que VERSION dans sw.js, plus la date et l'heure de publication). En local : "dev".
+const VERSION_JEU = {"v": "2026.1207-10ab94d640", "date": "07/12 · 02h13"};
 (function () {
   const q = (s) => document.querySelector(s);
   const P = new URLSearchParams(location.search);
@@ -77,6 +80,9 @@ html.ja-code #btSerre { display: none !important; }
 .jaPC .non { background: none; color: #6b4a2b; text-decoration: underline; }
 .jaErreur { color: #fff; background: rgba(190,40,40,.88); font-weight: 800; font-size: 13.5px; padding: 4px 12px; border-radius: 999px; }
 html.tourne .jaBarre, html.basse .jaBarre { gap: 5px; }
+.jaVersion { position: absolute; right: max(10px, var(--sa-r)); bottom: max(3px, var(--sa-b)); z-index: 5; pointer-events: none;
+  font-size: 10px; font-weight: 700; letter-spacing: .02em; color: rgba(240,236,228,.82); text-shadow: 0 1px 2px rgba(0,0,0,.55); white-space: nowrap; }
+.serre.tiroirOuvert .jaVersion { display: none; }
 /* retour à la serre depuis l'écran du code : toujours visible en haut à gauche (le panneau du code dépasse sur un téléphone couché) */
 #jaRetourSerre { display: none; position: fixed; top: 10px; left: max(12px, var(--sa-l)); z-index: 12; align-items: center; gap: 8px; text-decoration: none; }
 #jaRetourSerre i { width: 0; height: 0; border: 7px solid transparent; border-right: 9px solid #8a7050; border-left: 0; }
@@ -163,6 +169,13 @@ html.ja-jeu #hud { padding-left: calc(max(10px, var(--sa-l)) + 44px); }
         <button class="jaRond jaCode" aria-label="Code">code</button>
       </div>`;
     ov.appendChild(barre);
+    if (!ov.querySelector(".jaVersion")) {
+      const v = document.createElement("div"); v.className = "jaVersion";
+      const pub = VERSION_JEU && typeof VERSION_JEU === "object";
+      v.textContent = pub ? "Version " + VERSION_JEU.date : "Version dev";
+      if (pub) v.title = VERSION_JEU.v;
+      ov.appendChild(v);
+    }
     barre.querySelector(".jaJouer").onclick = jouer;
     barre.querySelector(".jaSeul").onclick = () => { annulerInvitation(); demarrerSolo(); };
     barre.querySelector(".jaJardin").onclick = () => {
