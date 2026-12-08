@@ -8,6 +8,9 @@
     "wss://broker.emqx.io:8084/mqtt",
     "wss://broker.hivemq.com:8884/mqtt",
     "wss://test.mosquitto.org:8081/mqtt",
+    // port 443 (celui des sites web) : passe même sur les réseaux qui bloquent les ports 8084/8884/8081
+    // (4G de certains opérateurs, wifi d'école, de résidence ou d'hôtel)
+    { url: "wss://public.cloud.shiftr.io", user: "public", pass: "public" },
   ];
   const TE = new TextEncoder(), TD = new TextDecoder();
 
@@ -18,7 +21,8 @@
   function paquet(entete, corps) { return coller([Uint8Array.from([entete, ...longueur(corps.length)]), corps]); }
 
   // une connexion à un relais : se reconnecte toute seule, réabonne les sujets
-  function Connexion(url, surMsg, surChange) {
+  function Connexion(spec, surMsg, surChange) {
+    const url = typeof spec === "string" ? spec : spec.url, user = spec.user || null, pass = spec.pass || "";
     const C = { url, ok: false, ws: null, sujets: new Set(), retenus: new Map(), ferme: false, essais: 0, dernier: 0, minuteur: 0, ping: 0, idPaquet: 1 };
     const id = "jd" + Math.random().toString(36).slice(2, 12);
     let tampon = new Uint8Array(0);
@@ -35,7 +39,9 @@
       C.ws = ws; ws.binaryType = "arraybuffer"; tampon = new Uint8Array(0);
       const garde = setTimeout(() => { if (!C.ok) { try { ws.close(); } catch (e) {} } }, 7000);
       ws.onopen = () => {
-        const corps = coller([chaine("MQTT"), Uint8Array.from([4, 0x02, 0, 30]), chaine(id)]);   // session propre, maintien 30 s
+        const corps = user   // session propre, maintien 30 s (+ nom et mot de passe publics si le relais en demande)
+          ? coller([chaine("MQTT"), Uint8Array.from([4, 0xC2, 0, 30]), chaine(id), chaine(user), chaine(pass)])
+          : coller([chaine("MQTT"), Uint8Array.from([4, 0x02, 0, 30]), chaine(id)]);
         envoyerBrut(paquet(0x10, corps));
       };
       ws.onmessage = (ev) => { C.dernier = Date.now(); lire(new Uint8Array(ev.data)); };

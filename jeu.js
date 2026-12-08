@@ -1192,7 +1192,11 @@ function rejouer() {
 
 // ---------------------------------------------------------------- titre, salon, familles
 function montrerTitre() { $("#ecranTitre").classList.remove("cache"); }
-function erreur(t) { $("#erreurTitre").textContent = t || ""; }
+function erreur(t) {
+  $("#erreurTitre").textContent = t || "";
+  // le clavier ouvert cache le message (téléphone en paysage) : on le referme pour que le message se voie
+  if (t && document.activeElement === $("#code")) { try { $("#code").blur(); } catch (e) {} }
+}
 
 // plein écran puis verrou paysage (bonus : s'il est refusé, la scène tournée suffit, aucune erreur affichée)
 function verrouPaysage() { try { const o = screen.orientation; if (o && o.lock) o.lock("landscape").then(() => setTimeout(redim, 300), () => {}); } catch (e) {} }
@@ -1204,7 +1208,11 @@ function pleinEcran() {
   } catch (e) {}
 }
 // dès le premier toucher, n'importe où
-document.addEventListener("pointerdown", function premierToucher() { document.removeEventListener("pointerdown", premierToucher, true); pleinEcran(); }, true);
+// (sauf sur la case du code : passer en plein écran et tourner l'écran pendant que le clavier s'ouvre lui faisait perdre la saisie)
+document.addEventListener("pointerdown", function premierToucher(e) {
+  if (e.target && e.target.tagName === "INPUT") return;
+  document.removeEventListener("pointerdown", premierToucher, true); pleinEcran();
+}, true);
 
 $("#btSolo").onclick = () => {
   pleinEcran();
@@ -1233,7 +1241,7 @@ async function avecEssais(f) {
     catch (e) {
       if (jeton !== jetonEssai || mode) return null;           // il a fait autre chose entre-temps
       if (!e.reseau) throw e;
-      if (i >= 5) { const er = new Error(e.message + " Puis réessaie."); er.claire = true; throw er; }
+      if (i >= 2) { const er = new Error(e.message + " Puis réessaie."); er.claire = true; throw er; }
       erreur(e.message + " Je réessaie…");
       await new Promise(r => setTimeout(r, 2500));
       if (jeton !== jetonEssai || mode) return null;
@@ -1247,9 +1255,23 @@ $("#btInviter").onclick = async () => {
   try { if (navigator.share) { await navigator.share({ title: document.title, text: texte, url }); return; } } catch (e) { return; }
   try { await navigator.clipboard.writeText(url); $("#attenteTxt").textContent = "Lien copié ! En attente de l'autre joueur…"; } catch (e) { $("#attenteTxt").textContent = url; }
 };
+// code tapé, dicté ou collé : seulement les lettres, en majuscules (« ab cd », « abcd. », un lien collé… passent)
+function nettoyerCode(v) {
+  v = String(v || "");
+  const lien = v.match(/salon=([A-Za-z]{4})/); if (lien) return lien[1].toUpperCase();
+  return v.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+}
+let rejoindreEnCours = false;
 async function rejoindre(code) {
+  if (rejoindreEnCours) return;
   erreur("");
-  if (!/^[A-Za-z]{4}$/.test(code || "")) { erreur("Le code fait 4 lettres."); return; }
+  code = nettoyerCode(code);
+  if (!/^[A-Z]{4}$/.test(code)) { erreur("Le code fait 4 lettres."); return; }
+  rejoindreEnCours = true;
+  try { await rejoindreSalon(code); } finally { rejoindreEnCours = false; }
+}
+async function rejoindreSalon(code) {
+  $("#btRejoindre").textContent = "Connexion…";
   try {
     const j = await avecEssais(() => Reseau.rejoindre(code));
     if (!j) return;
@@ -1258,10 +1280,19 @@ async function rejoindre(code) {
     $("#menuPrincipal").classList.add("cache"); $("#attente").classList.remove("cache");
     $("#codeAffiche").textContent = j.salon; $("#qr").classList.add("cache"); $("#btInviter").classList.add("cache");
     $("#attenteTxt").textContent = "Connexion au jardin…";
+    // lien d'invitation utilisé : on l'enlève de l'adresse (un rechargement plus tard ramène à la serre, pas dans ce salon)
+    if (/salon=/.test(location.hash)) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} }
   } catch (e) { erreur(e.claire ? e.message : "Impossible de rejoindre la partie pour l'instant, réessaie dans un moment."); }
+  finally { $("#btRejoindre").textContent = "Rejoindre"; }
 }
 $("#btRejoindre").onclick = () => { pleinEcran(); rejoindre($("#code").value); };
-$("#code").addEventListener("keydown", (e) => { if (e.key === "Enter") rejoindre($("#code").value); });
+$("#code").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.keyCode === 13) { e.preventDefault(); rejoindre($("#code").value); } });
+// dès que les 4 lettres sont là, on rejoint tout seul : plus besoin de trouver « Rejoindre » sous le clavier
+$("#code").addEventListener("input", () => {
+  const el = $("#code"), v = nettoyerCode(el.value);
+  if (el.value !== v) el.value = v;
+  if (v.length === 4) rejoindre(v);
+});
 
 function montrerFamilles() {
   $("#ecranTitre").classList.add("cache");

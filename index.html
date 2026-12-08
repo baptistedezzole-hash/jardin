@@ -72,7 +72,7 @@
     <div id="menuPrincipal" class="boutons">
       <button class="gros" id="btCreer">Créer la partie</button>
       <div class="rejoindre">
-        <input id="code" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <input id="code" maxlength="40" placeholder="CODE" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go">
         <button class="gros vert" id="btRejoindre">Rejoindre</button>
       </div>
       <button class="lien" id="btSolo">Jouer seul(e) avec les deux familles</button>
@@ -81,8 +81,9 @@
       <p>Donne ce code à ton ou ta partenaire :</p>
       <div class="grosCode" id="codeAffiche">----</div>
       <img id="qr" alt="">
-      <button class="gros" id="btInviter">Envoyer l'invitation</button>
+      <button class="gros" id="btInviter">Envoyer le lien d'invitation</button>
       <p class="petit" id="attenteTxt">En attente de l'autre joueur…</p>
+      <p class="petit">Avec le lien, l'autre arrive direct, sans code. Ensuite, vous vous retrouvez tout seuls dans la serre.</p>
     </div>
     <p class="erreur" id="erreurTitre"></p>
   </div>

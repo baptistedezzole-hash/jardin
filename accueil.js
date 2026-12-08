@@ -21,7 +21,7 @@
 "use strict";
 // Version du jeu, affichée en petit en bas à droite de la serre-accueil. Écrite par outils\jardin_publier.py à la publication
 // (même valeur que VERSION dans sw.js, plus la date et l'heure de publication). En local : "dev".
-const VERSION_JEU = {"v": "2026.1207-10ab94d640", "date": "07/12 · 02h13"};
+const VERSION_JEU = {"v": "2026.1208-042b89b016", "date": "08/12 · 01h28"};
 (function () {
   const q = (s) => document.querySelector(s);
   const P = new URLSearchParams(location.search);
@@ -162,7 +162,7 @@ html.ja-jeu #hud { padding-left: calc(max(10px, var(--sa-l)) + 44px); }
       <div class="jaPC cache"></div>
       <div class="jaErreur cache"></div>
       <div class="jaAutre"><i></i><span></span></div>
-      <div class="jaJouerRang"><button class="gros vert jaJouer">Jouer</button><button class="jaPetit jaSeul cache">Seul(e)</button></div>
+      <div class="jaJouerRang"><button class="gros vert jaJouer">Jouer</button><button class="jaPetit jaSeul cache">Seul(e)</button><button class="jaPetit jaInviter cache">Inviter l'autre</button></div>
       <div class="jaRang">
         <button class="jaPetit jaJardin"></button>
         <button class="jaRond jaSon" aria-label="Son"></button>
@@ -185,6 +185,9 @@ html.ja-jeu #hud { padding-left: calc(max(10px, var(--sa-l)) + 44px); }
     };
     barre.querySelector(".jaSon").onclick = basculerSon;
     barre.querySelector(".jaCode").onclick = ouvrirCode;
+    // inviter : crée la partie et propose d'envoyer le lien (l'autre l'ouvre et arrive direct, sans code ;
+    // ensuite le couple est gardé et vous vous retrouvez tout seuls dans la serre)
+    barre.querySelector(".jaInviter").onclick = () => { ouvrirCode(); const c = q("#btCreer"); if (c) c.click(); };
     majSon();
   }
 
@@ -202,6 +205,7 @@ html.ja-jeu #hud { padding-left: calc(max(10px, var(--sa-l)) + 44px); }
     else if (inv) { b.textContent = inv.k === "acceptee" ? "Connexion…" : "En attente de l'autre…"; b.classList.add("attend"); seul.textContent = "Annuler"; seul.classList.remove("cache"); }
     else if (la) { b.textContent = "Jouer à deux"; b.classList.add("duo"); seul.textContent = "Seul(e)"; seul.classList.remove("cache"); }
     else { b.textContent = "Jouer"; seul.classList.add("cache"); }
+    barre.querySelector(".jaInviter").classList.toggle("cache", !!(inv || la));
     const j = barre.querySelector(".jaJardin");
     const n = window.Niveaux && Niveaux.courant;
     j.classList.toggle("cache", !n || (la && Reseau.role === "b"));   // à deux, c'est l'hôte qui choisit le jardin
